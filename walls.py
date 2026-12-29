@@ -75,6 +75,7 @@ class Papers(Popup):
         top = box(False, 8); top.pack_start(box(True, 0, label('Backgrounds', 'wday'), self.msg), True, True, 0)
         for ic, n, tip in (('go-previous', -1, 'Previous'), ('go-next', 1, 'Next')): top.pack_start(btn(sym(ic, 15), lambda n=n: shell.walls.step(n), 'pill', tip=tip), False, False, 0)
         top.pack_start(btn(box(False, 7, sym('list-add', 14), label('Add pictures', ell=False)), self.choose, 'pill', tip='Or drop them on this card'), False, False, 0)
+        shut = btn(sym('window-close', 14), self.close_, 'round', 'mini', tip='Close'); shut.set_valign(Gtk.Align.CENTER); top.pack_start(shut, False, False, 0)
         self.grid = Gtk.Grid(column_spacing=12, row_spacing=12); self.sc = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, propagate_natural_width=True); self.sc.add(self.grid)
         foot = box(False, 6, pad(label('Change by itself', 'dim', ell=False), 0, 6)); self.ev = {}
         for m, t in EVERY: self.ev[m] = btn(label(t, 'small', ell=False), lambda m=m: self.every(m), 'pill'); foot.pack_start(self.ev[m], False, False, 0)
@@ -104,11 +105,11 @@ class Papers(Popup):
         except (GLib.Error, OSError, pics.Oops): return None
     def cell(self, p):
         a = Gtk.DrawingArea(); a.set_size_request(self.TW, self.TH); a.connect('draw', self.paint_one, p); a.over = False; o = Gtk.Overlay(); o.add(a); self.cells[p] = a
-        x = btn(sym('window-close', 12), lambda: self.remove(p), 'cross', tip='Take it off this list'); x.set_halign(Gtk.Align.END); x.set_valign(Gtk.Align.START); x.set_margin_top(7); x.set_margin_end(7); x.set_opacity(0)
+        x = btn(sym('window-close', 12), lambda: self.remove(p), 'cross', tip='Take it off this list'); x.set_halign(Gtk.Align.END); x.set_valign(Gtk.Align.START); x.set_margin_top(7); x.set_margin_end(7); x.set_opacity(.8)
         if p != HERE + '/wallpaper.png': o.add_overlay(x)
         e = Gtk.EventBox(); e.set_visible_window(False); e.add(o); e.add_events(Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
         def cross(_, v):
-            if v.detail != Gdk.NotifyType.INFERIOR: a.over = v.type == Gdk.EventType.ENTER_NOTIFY; x.set_opacity(a.over); a.queue_draw()
+            if v.detail != Gdk.NotifyType.INFERIOR: a.over = v.type == Gdk.EventType.ENTER_NOTIFY; x.set_opacity(1 if a.over else .8); a.queue_draw()
             return False
         e.connect('enter-notify-event', cross); e.connect('leave-notify-event', cross); e.connect('button-release-event', lambda _, v: v.button == 1 and not x.get_state_flags() & Gtk.StateFlags.PRELIGHT and (self.shell.walls.use(p), self.mark(p)) and True); return e
     def paint_one(self, a, cr, p):
