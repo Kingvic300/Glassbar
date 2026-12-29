@@ -748,7 +748,7 @@ class Switcher(Glass):
     def shoot(self, w):
         """Small picture of a window, also when others cover it."""
         if w.is_minimized(): return
-        d = Gdk.Display.get_default(); d.error_trap_push(); p = None
+        d = Gdk.Display.get_default(); d.error_trap_push(); p = g = src = sf = cr = None
         try:
             g = GdkX11.X11Window.foreign_new_for_display(d, w.get_xid())
             if g:   # halved step by step on the X server: sharp, and only the small picture travels
@@ -761,6 +761,7 @@ class Switcher(Glass):
                     if last: break
                 p = Gdk.pixbuf_get_from_surface(src, 0, 0, w1, h1)
         except (GLib.Error, TypeError, AttributeError, cairo.Error): p = None
+        g = src = sf = cr = None   # let go while errors are still caught: the window may be gone by now, and X would end the program
         if not d.error_trap_pop() and p: self.shots[w.get_xid()] = p
     def gone(self, _, w):
         self.shots.pop(w.get_xid(), None)

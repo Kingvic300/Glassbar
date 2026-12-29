@@ -2,11 +2,17 @@
 
 A black glass desktop for XFCE on X11: dock, start menu, search, quick settings, widgets, live window previews, clipboard history, emoji picker, plus matching login screen, lock screen and password prompts.
 
+![Desktop with the start menu open](docs/img/start.png)
+
+![Switching apps with live previews](docs/img/switch.png)
+
 ## Install
 
     git clone https://github.com/Kingvic300/Glassbar.git
     cd Glassbar
     ./install.sh
+
+Step by step, with help when something is wrong: [setup guide](docs/SETUP.md).
 
 It shows which packages it needs and asks before installing them. Your old settings are kept first.
 
@@ -33,6 +39,10 @@ If the lock screen ever makes trouble: Ctrl+Alt+F3, log in, `loginctl unlock-ses
 ## Privacy
 
 Clipboard and notifications stay in memory only. The weather widget sends the city you type to open-meteo.com. A picture link is fetched from that site. Nothing else leaves the PC.
+
+## License
+
+GNU GPL version 3, see `LICENSE`. The window frames are GPL version 2, see below.
 
 ## Credits
 
