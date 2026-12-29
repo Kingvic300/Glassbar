@@ -20,7 +20,7 @@ def manager():   # which login screen this PC uses
 
 class Settings(Glass):
     radius = 20
-    PAGES = (('you', 'avatar-default', 'Your picture'), ('look', 'preferences-desktop-theme', 'Look'), ('dock', 'view-app-grid', 'Dock and widgets'), ('login', 'system-lock-screen', 'Login and lock'), ('about', 'help-about', 'This desktop'))
+    PAGES = (('you', 'avatar-default', 'Your picture'), ('look', 'preferences-desktop-theme', 'Look'), ('dock', 'view-app-grid', 'Dock and widgets'), ('extra', 'preferences-system', 'Extras'), ('login', 'system-lock-screen', 'Login and lock'), ('about', 'help-about', 'This desktop'))
     def __init__(self, shell):
         super().__init__(Gdk.WindowTypeHint.NORMAL); self.shell = shell; self.set_keep_above(False); self.unstick(); self.set_skip_taskbar_hint(False); self.set_skip_pager_hint(False)
         self.set_title('Glassbar Settings'); self.set_wmclass('glassbar-settings', 'glassbar-settings'); self.set_icon_name('preferences-desktop-theme'); self.set_size_request(820, 580); self.work = False; self.quiet = True; self.src = None; self.x, self.y, self.zoom = .5, .4, 1; self.drag = None
@@ -38,7 +38,7 @@ class Settings(Glass):
         if e.keyval == Gdk.KEY_Escape or (e.keyval in (Gdk.KEY_w, Gdk.KEY_q) and e.state & Gdk.ModifierType.CONTROL_MASK): self.hide(); return True
         return False
     def open(self, page=None):
-        self.back = self.shell.desk.wall
+        self.back = self.shell.desk.soft
         if page: self.go(page)
         else: self.go(self.stack.get_visible_child_name())
         if not self.get_visible():
@@ -51,6 +51,7 @@ class Settings(Glass):
         if k == 'you' and not self.src: self.load_now()
         if k == 'login': self.login_state()
         if k == 'dock': self.dock_state()
+        if k == 'extra': self.extra_state()
     def say(self, t, kind='dim'):
         c = self.say_.get_style_context(); [c.remove_class(n) for n in ('dim', 'err', 'good')]; c.add_class(kind); self.say_.set_text(t); self.say_.set_tooltip_text(t or None)
     def do(self, busy, work, done):
@@ -140,23 +141,26 @@ class Settings(Glass):
         for c in SW:
             d = Gtk.DrawingArea(); d.set_size_request(26, 26); d.connect('draw', self.draw_dot, c); r.pack_start(btn(d, lambda c=c: self.colour(c), 'bare', tip=c), False, False, 0); self.dots.append(d)
         r.pack_start(btn(sym('list-add', 14), self.any_colour, 'pill', tip='Any colour'), False, False, 2)
-        g = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1); g.set_draw_value(False); g.set_size_request(210, -1); g.set_value(max(0, min(100, 50 + 25*__import__('math').log2(max(.05, cfg['glass'])))))
-        def glass(s):   # 50 is the normal one, each quarter doubles the light
-            cfg['glass'] = round(2**((s.get_value() - 50)/25), 3)
+        g = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1); g.set_draw_value(False); g.set_size_request(210, -1); g.set_value(cfg['clear']*100)
+        def glass(s):   # 0 is close to black, 100 lets nearly everything through
+            cfg['clear'] = round(s.get_value()/100, 2)
             if getattr(self, 'gt', 0): GLib.source_remove(self.gt)
-            def now(): self.gt = 0; save_cfg(); self.shell.restyle(True); self.back = self.shell.desk.wall; self.queue_draw(); return False
+            def now(): self.gt = 0; save_cfg(); self.shell.restyle(True); self.back = self.shell.desk.soft; self.queue_draw(); return False
             self.gt = GLib.timeout_add(180, now)
-        g.connect('value-changed', glass); g.add_mark(50, Gtk.PositionType.BOTTOM, None)
+        g.connect('value-changed', glass); g.add_mark(75, Gtk.PositionType.BOTTOM, None)
         self.wall = Gtk.Image(); self.wall_thumb(); self.logo = Gtk.Image(); self.logo_thumb(); p = lambda t, f: btn(label(t, ell=False), f, 'pill')
         self.icn = label(cfg['icons'] or 'System', ell=False); icons = btn(box(False, 8, self.icn, sym('pan-down', 12)), self.icon_menu, 'pill'); self.icb = icons
-        c = box(True, 6, label('Colour', 'h'), r); return box(True, 10, label('Look', 'title'), cls(pad(c), 'bar'), self.row('Glass', 'Darker on the left, lighter on the right', g), self.row('Wallpaper', 'Lock and login screen get it too', self.wall, p('Choose', lambda: self.pick('Wallpaper', self.new_wall)), p('Default', lambda: self.new_wall(None))),
+        def follow(on):
+            cfg['follow'] = on; save_cfg(); self.shell.desk.paper(); self.shell.follow() or self.shell.restyle(); self.back = self.shell.desk.soft; self.queue_draw(); self.say('' if not on else 'Colours follow the wallpaper.' if self.shell.desk.hue else 'This wallpaper is grey, so your own colour stays.', 'good')
+        self.fol = self.switch(cfg['follow'], follow); f = box(False, 10); f.pack_start(label('Match wallpaper', 'dim', ell=False), True, True, 0); f.pack_start(self.fol, False, False, 0)
+        r.pack_end(f, False, False, 0); c = box(True, 6, label('Colour', 'h'), r); return box(True, 10, label('Look', 'title'), cls(pad(c), 'bar'), self.row('Glass', 'Black on the left, see-through on the right', g), self.row('Wallpaper', 'Collect several, and let them change by themselves', self.wall, p('Add', lambda: self.pick('Wallpaper', self.new_wall)), p('Backgrounds', self.shell.papers.toggle)),
             self.row('Start button', 'Any picture or logo', self.logo, p('Choose', lambda: self.pick('Start button', self.new_logo)), p('Default', lambda: self.new_logo(None))), self.row('Icons', 'For the dock and menus', icons))
     def draw_dot(self, _, cr, c):
         cr.arc(13, 13, 10, 0, 6.2832); cr.set_source_rgb(*(int(c[i:i+2], 16)/255 for i in (1, 3, 5))); cr.fill()
         if c == cfg['accent']: cr.arc(13, 13, 12.2, 0, 6.2832); cr.set_source_rgb(1, 1, 1); cr.set_line_width(1.6); cr.stroke()
         return False
     def colour(self, c):
-        cfg['accent'] = c; save_cfg(); self.shell.restyle(); [d.queue_draw() for d in self.dots]; self.pic.queue_draw(); self.outside('Colour changed')
+        self.set_switch(self.fol, False); cfg['follow'] = False; cfg['accent'] = cfg['own'] = c; save_cfg(); self.shell.restyle(True); self.back = self.shell.desk.soft; [d.queue_draw() for d in self.dots]; self.pic.queue_draw(); self.outside('Colour changed')
     def outside(self, what):
         """Window buttons, notifications, lock and login follow the colour."""
         self.do('Colouring windows and lock screen…', lambda: subprocess.run([sys.executable, HERE + '/look.py', '--reload'], capture_output=True), lambda _: self.say(what + '.' + (' The login screen still has the old look, see "Login and lock".' if self.stale() else ''), 'good'))
@@ -165,20 +169,14 @@ class Settings(Glass):
         def got(_, r): q = d.get_rgba(); d.destroy(); r == Gtk.ResponseType.OK and self.colour('#%02x%02x%02x' % tuple(round(v*255) for v in (q.red, q.green, q.blue)))
         d.connect('response', got); d.show()
     def wall_thumb(self):
-        try: p = GdkPixbuf.Pixbuf.new_from_file_at_scale(cfg.get('wallpaper') or HERE + '/wallpaper.png', 80, 46, True); self.wall.set_from_pixbuf(p)
+        try: p = GdkPixbuf.Pixbuf.new_from_file_at_scale(self.shell.desk.path or HERE + '/wallpaper.png', 80, 46, True); self.wall.set_from_pixbuf(p); self.back = self.shell.desk.soft; self.queue_draw()
         except GLib.Error: self.wall.clear()
     def logo_thumb(self):
         try: self.logo.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_size(logo_file() or '', 30, 30))
         except GLib.Error: self.logo.clear()
     def new_wall(self, f):
-        def work():
-            p = pics.set_wallpaper(pics.read(f) if f else None); q = ['xfconf-query', '-c', 'xfce4-desktop']; old = subprocess.run(q + ['-l'], capture_output=True, text=True).stdout.split()
-            on = [l.split()[0] for l in subprocess.run(['xrandr', '--current'], capture_output=True, text=True).stdout.splitlines() if ' connected ' in l]
-            for k in {k for k in old if k.endswith('/last-image')} | {f'/backdrop/screen0/monitor{m}/workspace{n}/last-image' for m in on for n in range(4)}:
-                subprocess.run(q + ['-p', k, '-n', '-t', 'string', '-s', p]); subprocess.run(q + ['-p', k.replace('last-image', 'image-style'), '-n', '-t', 'int', '-s', '5'])
-            subprocess.run([sys.executable, HERE + '/lock/build.py']); return p
-        def done(p): cfg['wallpaper'] = p if f else None; save_cfg(); self.wall_thumb(); self.shell.restyle(True); self.back = self.shell.desk.wall; self.queue_draw(); self.say('New wallpaper.' + (' The login screen still has the old look, see "Login and lock".' if self.stale() else ''), 'good')
-        self.do('Changing the wallpaper…', work, done)
+        def done(p): self.shell.walls.use(p, lambda: self.say('New wallpaper.' + (' The login screen still has the old look, see "Login and lock".' if self.stale() else ''), 'good')); self.say('Changing the wallpaper…')
+        self.do('Reading…', lambda: pics.add_wall(pics.read(f)), done)
     def new_logo(self, f):
         def done(p): cfg['logo'] = p; save_cfg(); self.logo_thumb(); self.shell.left.load_logo(); self.say('New start button.', 'good')
         self.do('Reading…', lambda: pics.set_logo(pics.read(f) if f else None), done)
@@ -193,13 +191,40 @@ class Settings(Glass):
         import widgets
         def hide(on): cfg['autohide'] = on; save_cfg(); self.shell.bars_update()
         def desk(c, on): (c.key in self.shell.desk.live) != on and self.shell.desk.flip(c)
-        self.hide_sw = self.switch(cfg['autohide'], hide); self.place_sw = {k: self.switch(k in cfg['places'], lambda on, k=k: self.shell.dock.set_place(k, on)) for k in ('trash', 'downloads')}; self.wid_sw = {c.key: (c, self.switch(False, lambda on, c=c: desk(c, on))) for c in widgets.Desk.ALL}
+        self.hide_sw = self.switch(cfg['autohide'], hide); self.tile_sw = self.switch(cfg['tiles'], lambda on: (cfg.update(tiles=on), save_cfg())); self.place_sw = {k: self.switch(k in cfg['places'], lambda on, k=k: self.shell.dock.set_place(k, on)) for k in ('trash', 'downloads')}; self.wid_sw = {c.key: (c, self.switch(False, lambda on, c=c: desk(c, on))) for c in widgets.Desk.ALL}
         g = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
         for n, (c, s) in enumerate(self.wid_sw.values()): r = cls(box(False, 8), 'bar'); r.pack_start(label(c.name), True, True, 0); s.set_valign(Gtk.Align.CENTER); r.pack_start(s, False, False, 0); g.attach(r, n % 2, n//2, 1, 1)
+        two = box(False, 10); two.set_homogeneous(True)
+        for k, n in (('trash', 'Trash on the dock'), ('downloads', 'Downloads on the dock')): r = cls(box(False, 8), 'bar'); r.pack_start(label(n), True, True, 0); self.place_sw[k].set_valign(Gtk.Align.CENTER); r.pack_start(self.place_sw[k], False, False, 0); two.pack_start(r, True, True, 0)
         reset = btn(label('Reset places', ell=False), lambda: (self.shell.desk.reset(), self.say('Widgets are back in their places.', 'good')), 'pill'); head = box(False, 0); head.pack_start(label('Widgets', 'h'), True, True, 0); head.pack_start(reset, False, False, 0)
-        return box(True, 10, label('Dock and widgets', 'title'), self.row('Hide behind windows', 'Comes back when the mouse touches the bottom edge', self.hide_sw), self.row('Trash', 'On the dock', self.place_sw['trash']), self.row('Downloads', 'On the dock', self.place_sw['downloads']), pad(text('Pin an app: right-click it in the start menu or on the dock. Drag dock icons to move them.', 'dim', 'small'), 0, 0, 0, 4), pad(head, 8, 0, 0, 4), g)
+        return box(True, 10, label('Dock and widgets', 'title'), self.row('Hide behind windows', 'Comes back when the mouse touches the bottom edge', self.hide_sw), self.row('Tiles', 'Drag a window to the top edge to pick its place. Super+Z does it too.', self.tile_sw), two, pad(text('Pin an app: right-click it in the start menu or on the dock. Drag dock icons to move them.', 'dim', 'small'), 0, 0, 0, 4), pad(head, 8, 0, 0, 4), g)
     def dock_state(self):
         self.set_switch(self.hide_sw, cfg['autohide']); [self.set_switch(s, k in cfg['places']) for k, s in self.place_sw.items()]; [self.set_switch(s, k in self.shell.desk.live) for k, (c, s) in self.wid_sw.items()]
+
+    # ---- extras
+    def choice(self, opts, now, f):
+        """A button with a menu. opts: (value, name)."""
+        t = label(dict(opts).get(now, str(now)), ell=False); b = btn(box(False, 8, t, sym('pan-down', 12)), None, 'pill')
+        def menu(*_):
+            m = Gtk.Menu()
+            for v, n in opts: i = Gtk.MenuItem(label=n); i.connect('activate', lambda _, v=v, n=n: (t.set_text(n), f(v), save_cfg())); m.append(i)
+            m.attach_to_widget(b); m.show_all(); m.popup_at_widget(b, Gdk.Gravity.SOUTH_EAST, Gdk.Gravity.NORTH_EAST, None); self.menu = m
+        b.connect('clicked', menu); return b
+    def p_extra(self):
+        import ambient, notes, quicklook; mins = lambda l: [(n, f'{n} minutes') for n in l]; put = lambda k: lambda v: cfg.update({k: v}); s = self.shell
+        def look(on):
+            cfg['look'] = on; save_cfg()
+            try: quicklook.hook(on); self.say('Works from the next login, when Thunar starts again.' if on else 'Off from the next login.', 'good')
+            except OSError as e: self.say(f'That did not work: {e}', 'err')
+        def words(on): m = s.desk.live.get('music'); cfg['lyrics'] = on; save_cfg(); m and m.look_up()
+        self.sun_t = text('', 'dim', 'small'); self.sun_sw, self.look_sw, self.lyr_sw = self.switch(cfg['sun'], lambda on: s.sun.auto(on)), self.switch(cfg['look'], look), self.switch(cfg['lyrics'], words)
+        g = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
+        def corner(c): return lambda v: (cfg['corners'].update({c: v}), s.corners.lay())
+        for i, (c, n) in enumerate(ambient.CORNERS): r = cls(box(False, 8), 'bar'); r.pack_start(label(n), True, True, 0); r.pack_start(self.choice(ambient.DOES, cfg['corners'].get(c), corner(c)), False, False, 0); g.attach(r, i % 2, i//2, 1, 1)
+        return box(True, 10, label('Extras', 'title'), self.row('Night light by the sun', self.sun_t, self.sun_sw), self.row('Lyrics on the music card', 'Follows the song. Sends song and artist to lrclib.net.', self.lyr_sw), self.row('Quick look', 'Press Space on a file in Thunar', self.look_sw),
+            self.row('Focus timer', 'Do not disturb is on while you work', self.choice(mins((15, 20, 25, 30, 45, 50, 60, 90)), cfg['focus'], put('focus')), label('break', 'dim', 'small', ell=False), self.choice(mins((3, 5, 10, 15)), cfg['pause'], put('pause'))), self.row('Notifications', 'Where they pop up, and for how long. Right-click one to silence its app.', self.choice(notes.PLACES, cfg['note_at'], put('note_at')), self.choice([(n, f'{n} seconds') for n in (3, 6, 10, 15)], cfg['note_for'], put('note_for'))), pad(box(True, 3, label('Hot corners', 'h'), text('Push the mouse into a corner', 'dim', 'small')), 8), g)
+    def extra_state(self):
+        a, b = self.shell.sun.times(); f = lambda t: t.strftime('%-I:%M ') + ('am' if t.hour < 12 else 'pm'); self.sun_t.set_text(f'Warm colours from {f(b)} to {f(a)}' + ('' if cfg['weather'] else '. Choose a city on the weather card for the real times.')); [self.set_switch(w, cfg[k]) for w, k in ((self.sun_sw, 'sun'), (self.look_sw, 'look'), (self.lyr_sw, 'lyrics'))]
 
     # ---- login and lock
     def sddm(self): return manager() == 'sddm' and bool(shutil.which('sddm-greeter-qt6'))
@@ -209,7 +234,7 @@ class Settings(Glass):
         if not self.on_login() or not self.sddm(): return False
         same = lambda a, b: not os.path.exists(a) or (os.path.exists(b) and filecmp.cmp(a, b, False)); M = pics.MINE
         if not same(M + '/avatar.png', f'{THEME}/faces/{GLib.get_user_name()}.png'): return True
-        return any(not same(M + '/login/' + f if os.path.exists(M + '/login/' + f) else HERE + '/login/theme/' + f, THEME + '/' + f) for f in ('wallpaper.png', 'blur.png', 'logo.png', 'theme.conf', 'Main.qml'))
+        return any(not same(M + '/login/' + f if os.path.exists(M + '/login/' + f) else HERE + '/login/theme/' + f, THEME + '/' + f) for f in ('wallpaper.png', 'blur.png', 'logo.png', 'theme.conf', 'Main.qml', 'Glass.qml'))
     def p_login(self):
         self.lt, self.lb, self.lu = text('', 'dim', 'small'), label('', ell=False), btn(label('Old one', ell=False), lambda: self.do('Type your password when asked…', lambda: self.root('--undo'), lambda t: (self.login_state(), self.say(t, 'good'))), 'pill')
         self.lgo = btn(self.lb, lambda: self.do('Type your password when asked…', self.root, lambda t: (self.login_state(), self.say(t, 'good'))), 'main')

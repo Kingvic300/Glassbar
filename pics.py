@@ -67,16 +67,39 @@ def set_avatar(im):
         p = b.call_sync(n, '/org/freedesktop/Accounts', n, 'FindUserById', v('(x)', (os.getuid(),)), None, 0, 4000).unpack()[0]; b.call_sync(n, p, n + '.User', 'SetIconFile', v('(s)', (f,)), None, 0, 4000)
     except Exception as e: print('account picture:', e)
 
-def set_wallpaper(im):
-    """Wallpaper plus the blurred copy for lock and login. Returns the path to show on the desktop."""
-    for f in glob.glob(MINE + '/wallpaper-*.png') + [LOGIN + '/wallpaper.png', LOGIN + '/blur.png']:
-        if os.path.exists(f): os.remove(f)
-    if im is None: return HERE + '/wallpaper.png'
+WALLS = MINE + '/walls'
+def walls():
+    """The collection, oldest first."""
+    return sorted((f for f in glob.glob(WALLS + '/*') if f.endswith(('.jpg', '.png')) and not f.endswith('.t.jpg')), key=lambda f: (os.path.getmtime(f), f))
+def add_wall(im):
+    """Into the collection, at most 4K big. The same picture twice is one."""
     im = Image.alpha_composite(Image.new('RGBA', im.size, (0, 0, 0, 255)), im).convert('RGB')
     if im.width > 3840 or im.height > 2400: im.thumbnail((3840, 2400), Image.LANCZOS)
-    p = f'{MINE}/wallpaper-{hashlib.sha1(im.tobytes()).hexdigest()[:8]}.png'; put(im, p); mean = lambda i: sum(ImageStat.Stat(i.convert('L').resize((64, 36))).mean)
+    p = f'{WALLS}/{hashlib.sha1(im.tobytes()).hexdigest()[:8]}'
+    for e in ('.jpg', '.png'):
+        if os.path.exists(p + e): return p + e
+    os.makedirs(WALLS, exist_ok=True); im.save(p + '.new', 'JPEG', quality=95, subsampling=0); os.replace(p + '.new', p + '.jpg'); return p + '.jpg'
+def adopt(p):
+    """A wallpaper from before the collection."""
+    if p and os.path.dirname(p) == MINE and os.path.exists(p):
+        q = f"{WALLS}/{os.path.basename(p).removeprefix('wallpaper-')}"
+        if not os.path.exists(q): os.makedirs(WALLS, exist_ok=True); shutil.copy2(p, q)
+def drop_wall(p):
+    if os.path.dirname(p) == WALLS: [os.remove(f) for f in (p, p.rsplit('.', 1)[0] + '.t.jpg') if os.path.exists(f)]
+def thumb(p, w, h):
+    """Path of a small version, made once."""
+    t = (p.rsplit('.', 1)[0] if os.path.dirname(p) == WALLS else WALLS + '/default') + '.t.jpg'
+    if not os.path.exists(t):
+        os.makedirs(WALLS, exist_ok=True); im = Image.open(p); im.draft('RGB', (w*2, h*2)); n = f'{t}.{os.getpid()}.new'; ImageOps.fit(im.convert('RGB'), (w, h), Image.LANCZOS).save(n, 'JPEG', quality=88); os.replace(n, t)
+    return t
+def for_lock(p):
+    """Wallpaper and its blurred copy for lock and login. None: the shipped ones."""
+    if p is None: [os.remove(f) for f in (LOGIN + '/wallpaper.png', LOGIN + '/blur.png', LOGIN + '/lock.jpg') if os.path.exists(f)]; return
+    im = read(p).convert('RGB'); mean = lambda i: sum(ImageStat.Stat(i.convert('L').resize((64, 36))).mean)
+    if im.width > 2560: im = im.resize((2560, round(im.height*2560/im.width)), Image.LANCZOS)
     dark = lambda i, top: i.point(lambda v, k=min(1, top/max(1, mean(i))): int(v*k)) if mean(i) > top else i   # white text must stay readable on it
-    put(dark(im, 105), LOGIN + '/wallpaper.png'); k = 1920/im.width; s = im.resize((1920, max(1, round(im.height*k))), Image.LANCZOS); put(dark(s.filter(ImageFilter.GaussianBlur(34)), 70), LOGIN + '/blur.png'); return p
+    put(dark(im, 105), LOGIN + '/wallpaper.png'); k = 1920/im.width; s = im.resize((1920, max(1, round(im.height*k))), Image.LANCZOS); dark(s, 105).save(LOGIN + '/lock.jpg.new', 'JPEG', quality=92); os.replace(LOGIN + '/lock.jpg.new', LOGIN + '/lock.jpg')   # a JPEG opens four times faster, nobody likes to wait at the lock
+    put(dark(s.filter(ImageFilter.GaussianBlur(16)), 80), LOGIN + '/blur.png')   # shown inside the panes only
 
 def set_logo(im):
     """Start button and login screen. None: back to the default."""

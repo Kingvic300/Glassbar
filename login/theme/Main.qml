@@ -41,13 +41,14 @@ Rectangle {
     Timer { id: giveUp; interval: 30000; onTriggered: { root.busy = false; root.note = "No answer. Try again."; pass.forceActiveFocus() } }
     Timer { id: rest; interval: 60000; onTriggered: root.sleepy() }
 
-    // backdrop: sharp when resting, blurred and closer when awake
+    // backdrop: the plain wallpaper, a little closer when awake. The panes show it blurred
+    property alias blurred: blurPic
+    Image { id: blurPic; property real zoom: 1.0 + .045*root.k; visible: false; source: "blur.png" }
     Item {
         anchors.fill: parent; scale: 1.0 + .045*root.k
         Image { anchors.fill: parent; source: config.background || "wallpaper.png"; fillMode: Image.PreserveAspectCrop }
-        Image { anchors.fill: parent; source: "blur.png"; fillMode: Image.PreserveAspectCrop; opacity: root.k }
     }
-    Rectangle { anchors.fill: parent; color: "black"; opacity: .08*root.k }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: .16*root.k }
     MouseArea { anchors.fill: parent; hoverEnabled: false; onClicked: { if (root.open) root.open = ""; else root.wake(); pass.forceActiveFocus() } }
 
     Item {
@@ -81,9 +82,10 @@ Rectangle {
                 NumberAnimation { target: sign; property: "dx"; to: -6*root.s; duration: 70 }
                 NumberAnimation { target: sign; property: "dx"; to: 0; duration: 60 } }
 
+            Glass { scene: root; radius: 30*root.s; tint: .26; anchors { fill: parent; leftMargin: -46*root.s; rightMargin: -46*root.s; topMargin: -44*root.s; bottomMargin: 34*root.s } }
             Item {
                 id: face; width: 156*root.s; height: width; anchors.horizontalCenter: parent.horizontalCenter
-                Glass { anchors.fill: parent; scene: root; radius: width/2; tint: .45 }
+                Rectangle { anchors.fill: parent; radius: width/2; color: Qt.rgba(1,1,1,.06) }
                 Image { anchors.centerIn: parent; width: 116*root.s; height: width; source: root.who ? "faces/" + root.who.login + ".png" : "avatar.png"; onStatusChanged: if (status === Image.Error) source = "avatar.png"; sourceSize: Qt.size(256, 256); mipmap: true }
                 Shape {   // still ring at rest, turning arc while signing in
                     anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
@@ -100,16 +102,15 @@ Rectangle {
                 anchors { top: title.bottom; topMargin: 2*root.s; horizontalCenter: parent.horizontalCenter } visible: users.count > 1; text: "Switch user"; color: sw.containsMouse ? "white" : Qt.rgba(1,1,1,.65); font.family: "Open Sans"; font.pixelSize: 13*root.s
                 MouseArea { id: sw; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.user = (root.user + 1) % users.count; pass.text = ""; root.note = ""; root.bad = false; root.wake(); pass.forceActiveFocus() } }
             }
-            Glass {
-                visible: !root.who; scene: root; radius: height/2; tint: .5; width: parent.width; height: 50*root.s; anchors.top: face.bottom; anchors.topMargin: 14*root.s
+            Rectangle {
+                visible: !root.who; radius: height/2; color: Qt.rgba(1,1,1,.10); border.width: 1; border.color: Qt.rgba(1,1,1,.14); width: parent.width; height: 50*root.s; anchors.top: face.bottom; anchors.topMargin: 14*root.s
                 TextInput { id: name; anchors.fill: parent; anchors.leftMargin: 22*root.s; verticalAlignment: TextInput.AlignVCenter; color: "#f7f7f7"; font.family: "Open Sans"; font.pixelSize: 15*root.s; clip: true; KeyNavigation.tab: pass; onAccepted: pass.forceActiveFocus(); onTextEdited: root.wake()
                     Text { visible: !name.text; anchors.verticalCenter: parent.verticalCenter; text: "Username"; color: Qt.rgba(1,1,1,.55); font: name.font } }
             }
 
             Item {
                 id: field; width: parent.width; height: 52*root.s; anchors.top: face.bottom; anchors.topMargin: 84*root.s
-                Glass { anchors.fill: parent; scene: root; radius: height/2; tint: .35 }
-                Rectangle { anchors.fill: parent; radius: height/2; color: Qt.rgba(1,1,1,.07) }
+                Rectangle { anchors.fill: parent; radius: height/2; color: Qt.rgba(1,1,1,.10); border.width: 1; border.color: Qt.rgba(1,1,1,.14) }
                 Rectangle { anchors.fill: parent; radius: height/2; color: "transparent"; border.width: 1.5*root.s; border.color: root.bad ? "#ff6b6b" : pass.activeFocus ? root.accent : "transparent"; Behavior on border.color { ColorAnimation { duration: 160 } } }
                 TextInput {
                     id: pass; anchors { left: parent.left; right: eye.left; top: parent.top; bottom: parent.bottom; leftMargin: 22*root.s; rightMargin: 8*root.s }
@@ -143,22 +144,22 @@ Rectangle {
         Item {
             id: strips; anchors.fill: parent; opacity: root.k; transform: Translate { y: 60*root.s*(1 - root.k) } visible: opacity > .01
             Glass {
-                scene: root; radius: 10*root.s; height: 46*root.s; width: row.width + 26*root.s; x: 8*root.s; y: parent.height - height - 8*root.s
-                Rectangle { anchors.fill: parent; radius: 10*root.s; color: sa.containsMouse || root.open === "session" ? Qt.rgba(1,1,1,.09) : "transparent" }
+                scene: root; radius: 16*root.s; height: 46*root.s; width: row.width + 26*root.s; x: 8*root.s; y: parent.height - height - 8*root.s
+                Rectangle { anchors.fill: parent; radius: 16*root.s; color: sa.containsMouse || root.open === "session" ? Qt.rgba(1,1,1,.09) : "transparent" }
                 Row { id: row; anchors.centerIn: parent; spacing: 10*root.s
                     Image { source: "logo.png"; width: 26*root.s; height: width; mipmap: true; anchors.verticalCenter: parent.verticalCenter }
                     Text { text: sessions.count > root.session ? sessions.objectAt(root.session).title : ""; color: "#f2f2f2"; font.family: "Open Sans"; font.pixelSize: 13*root.s; anchors.verticalCenter: parent.verticalCenter } }
                 MouseArea { id: sa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.wake(); root.open = root.open === "session" ? "" : "session" } }
             }
             Glass {
-                scene: root; radius: 10*root.s; height: 46*root.s; width: pw.width + 12*root.s; x: parent.width - width - 8*root.s; y: parent.height - height - 8*root.s
+                scene: root; radius: 16*root.s; height: 46*root.s; width: pw.width + 12*root.s; x: parent.width - width - 8*root.s; y: parent.height - height - 8*root.s
                 Row { id: pw; anchors.centerIn: parent; spacing: 4*root.s
                     IconButton { s: root.s; icon: "keyboard"; tip: "Keyboard"; visible: kb.status === Loader.Ready; onClicked: { root.wake(); root.open = ""; kb.on = !kb.on; pass.forceActiveFocus() } }
                     IconButton { s: root.s; icon: "power"; tip: root.open === "power" ? "" : "Power"; onClicked: { root.wake(); kb.on = false; root.open = root.open === "power" ? "" : "power" } } }
             }
         }
         Glass {
-            id: menu; scene: root; tint: .8; radius: 14*root.s; width: 260*root.s; height: list.height + 16*root.s; x: 8*root.s
+            id: menu; scene: root; tint: .42; radius: 16*root.s; width: 260*root.s; height: list.height + 16*root.s; x: 8*root.s
             property real k: root.open === "session" ? 1 : 0; Behavior on k { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             opacity: k; visible: k > .01; y: parent.height - height - 62*root.s + 14*root.s*(1 - k)
             Column { id: list; x: 8*root.s; y: 8*root.s; width: parent.width - 16*root.s
@@ -169,7 +170,7 @@ Rectangle {
                         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.session = index; root.open = ""; pass.forceActiveFocus() } } } } }
         }
         Glass {
-            id: pm; scene: root; tint: .8; radius: 16*root.s; width: tiles.width + 20*root.s; height: tiles.height + 20*root.s; x: parent.width - width - 8*root.s
+            id: pm; scene: root; tint: .42; radius: 18*root.s; width: tiles.width + 20*root.s; height: tiles.height + 20*root.s; x: parent.width - width - 8*root.s
             property real k: root.open === "power" ? 1 : 0; Behavior on k { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             opacity: k; visible: k > .01; y: parent.height - height - 62*root.s + 14*root.s*(1 - k)
             Row { id: tiles; anchors.centerIn: parent; spacing: 8*root.s

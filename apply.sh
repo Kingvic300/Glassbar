@@ -49,7 +49,8 @@ tooltip, tooltip.background { background-color: rgba(20,20,21,.95); background-i
 /* glassbar end */
 D
 (setsid xfce4-panel >/dev/null 2>&1 &)
-# notifications, and glassbar shows the brightness level itself
+# glassbar shows notifications from the next login, XFCE's own program stays as the spare one. It shows the brightness level too
+sh "$G/notifyd.sh" --on
 setp xfce4-notifyd /theme string Glassbar
 setp xfce4-notifyd /initial-opacity double 1
 setp xfce4-power-manager /xfce4-power-manager/show-brightness-popup bool false
@@ -66,6 +67,11 @@ for k in '<Primary>Escape' '<Alt>F1'; do setp $K "/commands/custom/$k" string 'g
 setp $K '/commands/custom/<Super>space' string 'gapplication action org.glassbar.Shell search'
 setp $K '/commands/custom/<Super>a' string 'gapplication action org.glassbar.Shell quick'
 for k in v:clipboard period:emoji n:notifications slash:keys; do setp $K "/commands/custom/<Super>${k%%:*}" string "gapplication action org.glassbar.Shell ${k#*:}"; done
+# window tiles. Super+arrows were the window manager's own halves, ours leave a gap and ask for the other half
+for k in '<Super>b:backgrounds' '<Shift><Super>b:nextbackground' '<Super>z:tiles' '<Shift><Super>z:tileall' '<Super>Left:left' '<Super>Right:right'; do setp $K "/commands/custom/${k%%:*}" string "gapplication action org.glassbar.Shell ${k#*:}"; done
+for k in Left Right; do xfconf-query -c $K -p "/xfwm4/custom/<Super>$k" -r 2>/dev/null; done
+for k in '<Super>Tab:overview' 'Print:shot' '<Shift><Super>r:record' '<Shift><Super>f:focus' '<Super>s:layouts'; do setp $K "/commands/custom/${k%%:*}" string "gapplication action org.glassbar.Shell ${k#*:}"; done
+xfconf-query -c $K -p '/xfwm4/custom/<Super>Tab' -r 2>/dev/null
 for n in 1 2 3 4 5 6 7 8 9; do setp $K "/commands/custom/<Super>$n" string "gapplication action org.glassbar.Shell app$n"; done
 # Alt+Tab moves from xfwm4 to glassbar
 for k in '<Alt>Tab' '<Alt><Shift>Tab'; do xfconf-query -c $K -p "/xfwm4/custom/$k" -r 2>/dev/null; done; sleep .5

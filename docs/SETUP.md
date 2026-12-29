@@ -42,10 +42,10 @@ Right-click a picture in the browser and copy its link for the best result. PNG,
 
 ## 4. Your look
 
-![Look](img/settings.png)
+![Look](img/settings.jpg)
 
 - **Colour**: pick a dot, or **+** for any colour
-- **Glass**: darker or lighter
+- **Glass**: from black to see-through
 - **Wallpaper**: the lock and login screens get it too
 - **Start button**: any picture or logo
 - **Icons**: any icon theme on your PC
@@ -78,9 +78,30 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 | Super+. | Emoji |
 | Super+N | Notifications |
 | Super+1 to 9 | Apps on the dock |
+| Super+Tab | All windows, with the workspaces on top |
+| Print | Picture of the screen: pick an area, draw, blur, copy or save |
+| Super+Shift+R | Record the screen; the same key stops |
+| Super+Shift+F | Start or pause the focus timer |
+| Super+B | Backgrounds: add pictures, switch, or let them change by themselves |
+| Super+Shift+B | Next background |
+| Super+Z | Tiles: pick a place for the window |
+| Super+Shift+Z | Tile all windows |
+| Super+S | Saved layouts: keep the open apps and their places, bring them back with one click |
+| Space, in Thunar | Quick look at a file. Works after the next login |
+| Super+Left, Super+Right | Half of the screen |
 | Alt+Tab | Switch apps, with live previews |
 | Alt+` | Windows of the same app |
 | Super+/ | All keys |
+
+## 8. More
+
+- **Events and reminders:** click the clock, pick a day, type "Lunch 13:00" or "Gym every week 18:00". Click an event to change its reminder
+- **Tasks with a time:** type "Call home tomorrow 6pm" in the to-do widget. Right-click a task for more
+- **Focus timer:** in the calendar card, or right-click a task
+- **Volume per app:** quick settings, the list button beside the volume
+- **Extras** in the settings: night light by the sun, lyrics, quick look, hot corners
+- **Notifications**: glassbar shows them after you log out and in once. Right-click a pop-up to silence its app. Place and seconds are under Extras. If glassbar does not run, the XFCE program shows them
+- Recording needs `ffmpeg`; PDF pages in quick look need `poppler-utils`
 
 ## Update
 

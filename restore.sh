@@ -8,7 +8,15 @@ sh "$G/lock/install.sh" --undo   # lock screen, password and keyring prompt
 if grep -qs 'Current=glassbar' /etc/sddm.conf /etc/sddm.conf.d/zz-glassbar.conf; then pkexec /bin/sh "$G/login/install.sh" --undo || echo "Login screen left as it is. Later: sudo sh $G/login/install.sh --undo"; fi
 has org.glassbar.Shell && gapplication action org.glassbar.Shell quit
 rm -f "$C/autostart/glassbar.desktop" "$C/autostart/glassbar-super.desktop" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/glassbar-settings.desktop"
-python3 "$G/appbuttons.py" --undo
+python3 "$G/appbuttons.py" --undo; sh "$G/notifyd.sh" --off
+python3 - "$C/Thunar" <<'P'   # Space in Thunar
+import os, re, sys
+for n, f in (('uca.xml', lambda s: re.sub(r'\s*<action>(?:(?!</action>).)*<unique-id>glassbar-look</unique-id>.*?</action>', '', s, flags=re.S)), ('accels.scm', lambda s: ''.join(l for l in s.splitlines(True) if 'glassbar-look' not in l))):
+    p = os.path.join(sys.argv[1], n)
+    if os.path.exists(p):
+        s = open(p, encoding='utf8').read(); t = f(s)
+        if t != s: open(p, 'w', encoding='utf8').write(t)
+P
 [ -f "$C/gtk-3.0/gtk.css" ] && sed -i '/glassbar begin/,/glassbar end/d' "$C/gtk-3.0/gtk.css" && [ ! -f "$B/gtk-3.0/gtk.css" ] && ! grep -q '[^[:space:]]' "$C/gtk-3.0/gtk.css" && rm "$C/gtk-3.0/gtk.css"
 if [ -f "$B/face" ]; then cp "$B/face" "$HOME/.face"; fi
 if has org.xfce.Panel; then xfce4-panel -q; for i in $(seq 25); do has org.xfce.Panel || break; sleep .2; done; fi

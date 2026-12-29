@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Lock screen look for xfce4-screensaver. Writes dialog.ui, and the CSS; the locker itself is untouched."""
 import glob, os, re, shutil, subprocess, sys
-D = os.path.dirname(os.path.realpath(__file__)); sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(D)); import conf; ACC, HOT = conf.accent(), conf.lighter(conf.accent()); m = conf.HERE + '/mine/login/blur.png'; BLUR = m if os.path.exists(m) else D + '/blur.png'
+D = os.path.dirname(os.path.realpath(__file__)); sys.dont_write_bytecode = True; sys.path.insert(0, os.path.dirname(D)); import conf; ACC, HOT = conf.accent(), conf.lighter(conf.accent()); m = conf.HERE + '/mine/login/blur.png'; BLUR = m if os.path.exists(m) else D + '/blur.png'; WALL = next(f for f in (os.path.dirname(m) + '/lock.jpg', os.path.dirname(m) + '/wallpaper.png', conf.HERE + '/wallpaper.png') if os.path.exists(f) or f.startswith(conf.HERE + '/wall'))
+try: sw, sh = map(int, re.search(r'current (\d+) x (\d+)', subprocess.run(['xrandr', '--current'], capture_output=True, text=True).stdout).groups()); one = re.search(r' connected primary (\d+)x(\d+)', subprocess.run(['xrandr', '--current'], capture_output=True, text=True).stdout); sw, sh = map(int, one.groups()) if one else (sw, sh)
+except (AttributeError, OSError): sw, sh = 1920, 1080
+pw, ph = max(sw, sh*16/9), max(sh, sw*9/16); CARD_Y = sh/2 - 109   # the picture covers the screen. CARD_Y: where the card begins, so the blurred picture in it lines up with the sharp one behind
 def w(cls, id='', props='', kids='', name='', style='', pack=''):
     p = ''.join(f'<property name="{k}">{v}</property>' for k, v in (x.split('=', 1) for x in props.split('|') if x))
     n = f'<property name="name">{name}</property>' if name else ''; s = ''.join(f'<class name="{c}"/>' for c in style.split()); s = f'<style>{s}</style>' if s else ''
@@ -22,7 +25,7 @@ msgs = w('GtkBox', 'auth-prompt-box', f'{V}|hexpand=True|orientation=vertical|sp
 info = w('GtkInfoBar', 'greeter_infobar', 'no_show_all=True', '<child internal-child="action_area"><object class="GtkButtonBox"/></child><child internal-child="content_area">' + w('GtkBox', 'infobar-content_area', '', c(msgs)) + '</child>', 'greeter_infobar')
 acts = w('GtkBox', 'auth-action-area', f'{V}|halign=center|spacing=8', c(btn('auth-switch-button', '_Switch user'), btn('auth-logout-button', '_Log out'), btn('auth-cancel-button', '_Cancel')))
 bbox = w('GtkFrame', 'buttonbox_frame', f'{V}|shadow_type=none', c(acts), 'buttonbox_frame')
-login = w('GtkEventBox', 'login_window', f'{V}|margin_top=170', c(w('GtkBox', 'login_box', f'{V}|orientation=vertical|spacing=14|height_request=440', c(face, name, field, bbox, info), 'login_box')), 'login_window')
+login = w('GtkEventBox', 'login_window', f'{V}|margin_top=170', c(w('GtkBox', 'login_box', f'{V}|orientation=vertical|spacing=14|halign=center|valign=center|height_request=404', c(face, name, field, bbox, info), 'login_box')), 'login_window')
 over = w('GtkOverlay', 'lock-overlay', V, '<child>' + w('GtkImage', 'lock-image', f'{V}|opacity=0', pack='index=-1') + '</child>', 'screen')
 # The locker writes one fixed line, "Tuesday, December 29   11:05", into auth-date-time-label. Two mirrors of it are cropped:
 # the clock keeps the end (start is ellipsized, shrunk to nothing), the date hides its last 8 characters past the edge.
@@ -37,13 +40,15 @@ open(D + '/dialog.css', 'w').write('')
 os.makedirs(D + '/config/gtk-3.0', exist_ok=True)
 open(D + '/config/gtk-3.0/gtk.css', 'w').write(f'''/* only xfce4-screensaver reads this folder */
 * {{ font-family: "Open Sans"; text-shadow: none; -gtk-icon-shadow: none; color: #f7f7f7; }}
-window, window.background {{ background-color: #050505; background-image: url("file://{BLUR}"); background-size: cover; background-position: center; }}
-#login_window, #login_box, #panel_window, frame, frame > border {{ background: none; border: none; box-shadow: none; padding: 0; }}
+window, window.background {{ background-color: #050505; background-image: linear-gradient(rgba(0,0,0,.16), rgba(0,0,0,.16)), url("file://{WALL}"); background-size: cover; background-position: center; }}
+#login_box {{ border-radius: 30px; padding: 34px 38px 26px 38px; border: 1px solid rgba(255,255,255,.26); border-top-color: rgba(255,255,255,.5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.05);
+  background-image: linear-gradient(to bottom, rgba(255,255,255,.12), rgba(255,255,255,.03) 90px, rgba(255,255,255,0) 140px), linear-gradient(rgba(5,5,6,.26), rgba(5,5,6,.26)), url("file://{BLUR}"); background-size: auto, auto, {pw:.0f}px {ph:.0f}px; background-position: 0 0, 0 0, 50% {-(CARD_Y + (ph - sh)/2):.0f}px; background-repeat: no-repeat; }}
+#login_window, #panel_window, frame, frame > border {{ background: none; border: none; box-shadow: none; padding: 0; }}
 #clock_time {{ font-size: 100px; margin-top: 36px; }}
 #clock_date_crop {{ background: none; }} #clock_date {{ font-size: 17px; margin-right: -56px; color: rgba(255,255,255,.85); }}
-#user_image_border {{ border: 3px solid {ACC}; border-radius: 999px; padding: 20px; background-color: rgba(13,13,14,.45); }}
+#user_image_border {{ border: 3px solid {ACC}; border-radius: 999px; padding: 20px; background-color: rgba(255,255,255,.06); }}
 #realname {{ font-size: 28px; font-weight: 600; }}
-#field {{ background-color: rgba(24,24,26,.62); border: 1px solid {ACC}; border-radius: 999px; padding: 5px 6px 5px 20px; }}
+#field {{ background-color: rgba(255,255,255,.10); border: 1px solid {ACC}; border-radius: 999px; padding: 5px 6px 5px 20px; }}
 #prompt_entry {{ background: none; border: none; box-shadow: none; outline: none; min-height: 40px; padding: 0; font-size: 16px; caret-color: {ACC}; }}
 #prompt_entry selection {{ background-color: {ACC}; color: #111; }}
 #prompt_entry:disabled {{ color: rgba(255,255,255,.55); }}

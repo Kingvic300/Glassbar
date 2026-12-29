@@ -1,4 +1,4 @@
-"""More glassbar cards: clipboard history, emoji picker, notifications, shortcut list, and the calculator behind search. Loaded by glassbar.py."""
+"""More glassbar cards: clipboard history, emoji picker, shortcut list, and the calculator behind search. Loaded by glassbar.py."""
 import ast, html, json, math, operator, os, re, subprocess, threading, time
 from gi.repository import Gtk, Gdk, GdkPixbuf, GdkX11, Gio, GLib
 from __main__ import Popup, Card, cfg, save_cfg, cls, label, box, sym, btn, pad, app_img, ago, bg, sh, spawn
@@ -168,74 +168,12 @@ class Emoji(Typer):
         if k in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab): ks = [t[0] for t in self.TABS]; self.show_tab(ks[(ks.index(self.tab) + (1 if k == Gdk.KEY_Tab else -1)) % len(ks)]); return True
         return False
 
-# ---------- notifications ----------
-class Notes(Card):
-    """What the notification bubbles said, newest first. Read from the session bus while glassbar runs, kept in memory only."""
-    def __init__(self, shell):
-        super().__init__(shell); self.items = []; self.unread = 0; self.proc = None; self.stop = False
-        self.dnd = btn(sym('notifications-disabled', 14), self.quiet, 'tiny', tip='Do not disturb'); top = box(False, 2); top.pack_start(label('Notifications', 'h'), True, True, 0)
-        for b in (btn(label('Clear all', 'dim', 'small'), self.clear, 'tiny'), self.dnd, btn(sym('emblem-system', 14), lambda: (self.close_(), spawn('xfce4-notifyd-config')), 'tiny', tip='Notification settings')): top.pack_start(b, False, False, 0)
-        self.rows = box(True, 6); self.scr = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True); self.scr.set_max_content_height(460); self.scr.add(self.rows)
-        self.add(box(True, 0, pad(top, 8, 10, 6, 14), cls(Gtk.Box(), 'line'), pad(self.scr, 10, 10, 12, 10))); threading.Thread(target=self.listen, daemon=True).start()
-    def listen(self):
-        while not self.stop:
-            try:
-                self.proc = subprocess.Popen(['busctl', '--user', '--json=short', "--match=type='method_call',interface='org.freedesktop.Notifications',member='Notify'", 'monitor'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace')
-                for l in self.proc.stdout:
-                    try: m = json.loads(l)
-                    except ValueError: continue
-                    if m.get('member') == 'Notify' and m.get('type') == 'method_call': GLib.idle_add(lambda d=m['payload']['data']: self.got(d) and False)
-            except OSError: return
-            time.sleep(3)
-    def end(self):
-        self.stop = True
-        if self.proc: self.proc.terminate()
-    def got(self, d):
-        try: app, rep, icon, title, body, _, hints, _ = d
-        except ValueError: return
-        h = {k: v.get('data') for k, v in hints.items() if k in ('desktop-entry', 'image-path', 'transient', 'x-canonical-private-synchronous', 'value')}
-        if h.get('transient') or 'x-canonical-private-synchronous' in h or 'value' in h: return   # volume bars and the like
-        clean = lambda s: html.unescape(re.sub(r'<[^>]*>', '', s or '')).strip()
-        n = dict(app=app, rep=rep, icon=h.get('image-path') or icon, title=clean(title), body=clean(body), at=time.time(), key=self.find(h.get('desktop-entry'), app))
-        if rep: self.items = [i for i in self.items if not (i['app'] == app and i['rep'] == rep)]
-        self.items = [n] + self.items[:49]
-        if self.get_visible(): self.fill()
-        else: self.unread += 1
-        self.shell.status.dot(self.unread)
-    def find(self, entry, app):
-        a = self.shell.apps
-        for c in (entry, app):
-            c = (c or '').removesuffix('.desktop')
-            if c in a.by_id: return c
-            if c.lower() in a.by_class: return a.by_class[c.lower()]
-        return next((i for i, x in a.by_id.items() if app and x.get_display_name().lower() == app.lower()), None)
-    def refresh(self): self.unread = 0; self.shell.status.dot(0); self.fill(); self.mode()
-    def mode(self): on = self.shell.status.muted; c = self.dnd.get_style_context(); (c.add_class if on else c.remove_class)('sel'); self.dnd.set_tooltip_text('Do not disturb is on' if on else 'Do not disturb')
-    def quiet(self): on = not self.shell.status.muted; self.shell.status.quiet(on); self.mode(); bg(lambda: sh('xfconf-query', '-c', 'xfce4-notifyd', '-p', '/do-not-disturb', '-n', '-t', 'bool', '-s', 'true' if on else 'false'))
-    def clear(self): self.items = []; self.fill()
-    def fill(self):
-        for c in self.rows.get_children(): c.destroy()
-        for i in self.items:
-            a = self.shell.apps.by_id.get(i['key']); ic = i['icon'].removeprefix('file://') if i['icon'] else ''
-            g = Gio.FileIcon.new(Gio.File.new_for_path(ic)) if ic.startswith('/') and os.path.isfile(ic) else a.get_icon() if a else Gio.ThemedIcon.new(ic or 'dialog-information')
-            head = box(False, 6); head.pack_start(label(a.get_display_name() if a else i['app'] or 'System', 'dim', 'small'), True, True, 0); head.pack_start(label(ago(i['at']), 'dim', 'small', ell=False), False, False, 0); head.pack_start(btn(sym('window-close', 11), lambda i=i: self.drop(i), 'x', tip='Dismiss'), False, False, 0)
-            t = box(True, 2, head, label(i['title'], 'h', chars=1))
-            if i['body']: l = label(i['body'], chars=1); l.set_line_wrap(True); l.set_line_wrap_mode(2); l.set_lines(3); t.pack_start(l, False, False, 0)
-            im = app_img(g, 26); im.set_valign(Gtk.Align.START); r = box(False, 10); r.pack_start(pad(im, 3), False, False, 0); r.pack_start(t, True, True, 0); self.rows.pack_start(btn(r, lambda i=i: self.go(i), 'card', 'note'), False, False, 0)
-        if not self.items: self.rows.pack_start(pad(label('No new notifications', 'dim', x=.5), 26, 0, 26, 0), False, False, 0)
-        self.rows.show_all(); self.resize(360, 1)
-    def drop(self, i): self.items = [x for x in self.items if x is not i]; self.gone = time.monotonic(); self.fill()
-    def go(self, i):   # to the app that sent it
-        if time.monotonic() - getattr(self, 'gone', 0) < .1: return
-        self.drop(i); it = self.shell.dock.items.get(i['key']); self.close_()
-        if it and it.wins: it.show_win(it.wins[0], GdkX11.x11_get_server_time(self.shell.dock.get_window()))
-
 # ---------- shortcuts ----------
 class Keys(Popup):
     """Every shortcut on one card."""
-    SETS = (('Glassbar', (('Super', 'Start menu'), ('Super Space', 'Search, sums and files'), ('Super V', 'Clipboard history'), ('Super .', 'Emoji'), ('Super N', 'Notifications'), ('Super A', 'Quick settings'), ('Super 1 … 9', 'Open or switch to a dock app'), ('Super /', 'This list'))),
-            ('Windows', (('Alt Tab', 'Switch app'), ('Alt `', 'Next window of the same app'), ('Super ←  →', 'Half of the screen'), ('Super ↑', 'Full size'), ('Super ↓', 'Minimize'), ('Super D', 'Show the desktop'), ('Wheel on a dock icon', 'Go through its windows'), ('Middle-click a dock icon', 'New window'))),
-            ('Apps and system', (('Super E', 'Files'), ('Super T', 'Terminal'), ('Super W', 'Browser'), ('Super R', 'Run a command'), ('Super P', 'Displays'), ('Super L', 'Lock'), ('Print', 'Copy part of the screen'))))
+    SETS = (('Glassbar', (('Super', 'Start menu'), ('Super Space', 'Search, sums and files'), ('Super V', 'Clipboard history'), ('Super .', 'Emoji'), ('Super N', 'Notifications'), ('Super A', 'Quick settings'), ('Super 1 … 9', 'Open or switch to a dock app'), ('Super B', 'Backgrounds'), ('Super Shift B', 'Next background'), ('Super /', 'This list'))),
+            ('Windows', (('Super Tab', 'All windows'), ('Alt Tab', 'Switch app'), ('Alt `', 'Next window of the same app'), ('Super Z', 'Tiles for the window in front'), ('Super Shift Z', 'Tile all windows'), ('Super S', 'Saved layouts'), ('Super ←  →', 'Half of the screen'), ('Super ↑', 'Full size'), ('Super ↓', 'Minimize'), ('Super D', 'Show the desktop'), ('Wheel on a dock icon', 'Go through its windows'), ('Middle-click a dock icon', 'New window'))),
+            ('Apps and system', (('Super E', 'Files'), ('Super T', 'Terminal'), ('Super W', 'Browser'), ('Super R', 'Run a command'), ('Super P', 'Displays'), ('Super L', 'Lock'), ('Print', 'Picture of the screen'), ('Super Shift R', 'Record the screen'), ('Super Shift F', 'Focus timer'), ('Space', 'Look at a file in Thunar'))))
     def __init__(self, shell):
         super().__init__(shell); cols = box(False, 34)
         for t, ks in self.SETS:
