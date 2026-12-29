@@ -1,0 +1,6 @@
+mine/
+backup/
+__pycache__/
+lock/config/
+lock/dialog.*
+*.pyc

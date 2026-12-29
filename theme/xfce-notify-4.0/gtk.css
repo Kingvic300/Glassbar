@@ -1,0 +1,9 @@
+/* Glassbar notifications */
+#XfceNotifyWindow { background: radial-gradient(ellipse farthest-side at top left, rgba(255,255,255,.17), rgba(255,255,255,0)), radial-gradient(ellipse farthest-side at bottom right, rgba(255,255,255,.11), rgba(255,255,255,0)), linear-gradient(to bottom, rgba(255,255,255,.12), rgba(255,255,255,0) 40%), rgba(13,13,14,.90); border: 1px solid rgba(255,255,255,.34); border-radius: 18px; padding: 14px 16px; }
+#XfceNotifyWindow label { color: #b4b4b4; font-family: "Open Sans"; font-size: 12px; }
+#XfceNotifyWindow label#summary { color: #f4f4f4; font-size: 13px; font-weight: 600; }
+#XfceNotifyWindow button { background: rgba(255,255,255,.09); border: none; box-shadow: none; border-radius: 8px; padding: 6px 12px; }
+#XfceNotifyWindow button:hover { background: #dd9ae6; }
+#XfceNotifyWindow button label { color: #f2f2f2; } #XfceNotifyWindow button:hover label { color: #1c121e; }
+#XfceNotifyWindow progressbar trough, #XfceNotifyWindow progressbar progress { min-height: 6px; border: none; border-radius: 9px; }
+#XfceNotifyWindow progressbar trough { background: rgba(255,255,255,.16); } #XfceNotifyWindow progressbar progress { background: #dd9ae6; }
