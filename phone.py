@@ -125,25 +125,29 @@ class Phone(Card):
             r = box(False, 10, sym('phone', 18)); ask = x['asks'] or x['asked']; t = box(True, 1, label(x['name'], 'h', chars=1), label((f"Same code on both? {x['key']}" if x['key'] else 'Say yes on the phone') if ask else 'Not linked yet', 'dim', 'small', chars=1)); r.pack_start(t, True, True, 0)
             if x['asks']: r.pack_start(self.go('Accept', x, 'acceptPairing', 'main'), False, False, 0)
             r.pack_start(self.go('Cancel' if ask else 'Link', x, 'cancelPairing' if ask else 'requestPairing'), False, False, 0); b.pack_start(cls(r, 'card'), False, False, 0)
-        if not first and not cfg.get('iphone') and (I.linking or not mine or any(x['apple'] for x in mine)): self.show_link(b, any(x['apple'] for x in mine))
-        w = self.word or I.word
+        if I.linking or not I.ready and (cfg.get('iphone') or not first and (not mine or any(x['apple'] for x in mine))): self.show_link(b, any(x['apple'] for x in mine))
+        w = self.word or ('' if I.on and not I.ready else I.word)
         if w: b.pack_start(self.para(w), False, False, 0)
         if self.ent and was: self.ent.set_text(was)
         b.show_all(); self.resize(360, 1)
         if self.ent: self.ent.grab_focus(); self.ent.set_position(-1)
     def para(self, t): l = label(t, 'dim', 'small', ell=False); l.set_line_wrap(True); l.set_max_width_chars(44); return l
     def show_link(self, b, sure):
-        """Bluetooth, for iPhones."""
+        """Bluetooth, for iPhones: the way to a first link, and back to one that is not there now."""
+        name = I.objs.get(I.ada(), {}).get(iphone.ADA, {}).get('Alias') or 'this PC'
         c = cls(box(True, 8), 'card'); b.pack_start(c, False, False, 0)
         if I.code:
             c.pack_start(label('Same code on the iPhone?', 'h'), False, False, 0); k = label('', x=.5); k.set_markup(f'<span size="24000" weight="light" letter_spacing="2000">{I.code[:3]} {I.code[3:]}</span>'); c.pack_start(k, False, False, 0); r = box(False, 6); r.set_homogeneous(True)
             r.pack_start(btn(label('No', x=.5), lambda: I.answer(False), 'pill'), True, True, 0); r.pack_start(btn(label('Yes, link it', x=.5), lambda: I.answer(True), 'main'), True, True, 0); c.pack_start(r, False, False, 0)
         elif I.linking:
-            c.pack_start(label('On the iPhone, in this order', 'h'), False, False, 0); name = (I.objs.get(I.ada(), {}).get(iphone.ADA, {}).get('Alias') or 'this PC')
-            for t in ('1.  Open Settings, then Bluetooth', f'2.  Tap “{name}” in the list', '3.  Compare the code, then Pair', '4.  Say yes to notifications'): c.pack_start(self.para(t), False, False, 0)
+            c.pack_start(label('On the iPhone, in this order', 'h'), False, False, 0)
+            for t in ('1.  Open Settings, then Bluetooth', f'2.  Tap “{name}” in the list', '3.  Compare the code, then Pair', '4.  Say yes to notifications', *(('Linked before and nothing happens? Tap the (i) next to it, Forget This Device, then tap it again.',) if cfg.get('iphone') else ())): c.pack_start(self.para(t), False, False, 0)
             c.pack_start(btn(label('Cancel', x=.5), I.link_end, 'pill'), False, False, 0)
         else:
-            r = box(False, 10); r.pack_start(box(True, 2, label('See its notifications' if sure else 'iPhone?', 'h'), self.para('And its music. iPhones send them by Bluetooth, no app has to stay open.')), True, True, 0); g = btn(label('Set up', 'small', ell=False), self.link, 'main'); g.set_valign(Gtk.Align.CENTER); r.pack_start(g, False, False, 0); c.pack_start(r, False, False, 0)
+            t, u, go = ('See its notifications' if sure else 'iPhone?', 'And its music. iPhones send them by Bluetooth, no app has to stay open.', 'Set up') if not cfg.get('iphone') else ('Bluetooth link', f'It sends no notifications yet. On the iPhone: Settings, Bluetooth, the (i) next to “{name}”, turn on Share System Notifications.', None) if I.on else ('Bluetooth link', f'Not connected. On the iPhone open Settings, Bluetooth and tap “{name}”.', 'Connect')
+            r = box(False, 10); r.pack_start(box(True, 2, label(t, 'h'), self.para(u)), True, True, 0); c.pack_start(r, False, False, 0)
+            if not go: return
+            g = btn(label(go, 'small', ell=False), self.link, 'main'); g.set_valign(Gtk.Align.CENTER); r.pack_start(g, False, False, 0)
     def link(self): self.word = ''; I.link()
     def go(self, t, x, meth, *c):
         def f(): bg(lambda: self.ask(x['path'], D, meth), lambda _: self.read())

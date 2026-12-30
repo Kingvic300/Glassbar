@@ -81,8 +81,8 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 | Super+N | Notifications |
 | Super+1 to 9 | Apps on the dock |
 | Super+Tab | All windows, with the workspaces on top |
-| Print | Picture of the screen: pick an area, draw, blur, copy or save |
-| Super+Shift+R | Record the screen; the same key stops |
+| Print | Picture of the screen: draw a box or click a window, it is saved and copied at once. E first: draw on it or blur parts before saving. Print again: whole screen. Esc: stop |
+| Super+Shift+R | Record the screen: draw a box and it starts. The same key or Print ends it |
 | Super+Shift+F | Start or pause the focus timer |
 | Super+B | Backgrounds: add pictures, switch, or let them change by themselves |
 | Super+Shift+B | Next background |

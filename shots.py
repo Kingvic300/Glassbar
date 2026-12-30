@@ -1,4 +1,4 @@
-"""Screenshots and screen recording (Print, Super+Shift+R). Pick an area, mark it, copy or save it. Loaded by glassbar.py."""
+"""Screenshots and screen recording (Print, Super+Shift+R). Draw a box and it is taken; with Edit on you can mark it first. Loaded by glassbar.py."""
 import datetime, math, os, shutil, signal, subprocess, time
 import cairo
 from gi.repository import Gtk, Gdk, GdkX11, GdkPixbuf, GLib, Pango, PangoCairo, Wnck
@@ -39,9 +39,9 @@ class Shots:
         self.rec = Recorder(self, r)
 
 class Picker(Gtk.Window):
-    """The frozen screen. Drag an area or click a window, then draw on it."""
+    """The frozen screen. Drag an area or click a window: that takes the picture or starts the recording. With Edit on you draw on it first."""
     def __init__(self, own, pic, video):
-        super().__init__(type=Gtk.WindowType.POPUP); self.own = own; self.pic = pic; self.W, self.H = pic.get_width(), pic.get_height(); self.surf = Gdk.cairo_surface_create_from_pixbuf(pic, 1, None); self.video = video
+        super().__init__(type=Gtk.WindowType.POPUP); self.own = own; self.pic = pic; self.W, self.H = pic.get_width(), pic.get_height(); self.surf = Gdk.cairo_surface_create_from_pixbuf(pic, 1, None); self.video = video; self.edit = False
         self.r = None; self.pull = None; self.tool = None; self.marks = []; self.col = COLOURS[0]; self.xy = (-9, -9); self.hot = None; self.keys = []; self.write = None; self.over = None; self.wins = self.windows(); self.mosaics = {}; self.done = False
         self.set_app_paintable(True); self.set_default_size(self.W, self.H); self.move(0, 0); self.area = Gtk.DrawingArea(); self.add(self.area); self.area.connect('draw', self.draw)
         self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.KEY_PRESS_MASK)
@@ -115,9 +115,8 @@ class Picker(Gtk.Window):
         elif not self.r and not self.pull: self.toolbar(cr, self.pick_bar(), ACC)
         return False
     def edit_bar(self):
-        if self.video: return [('go', 'Start recording (Enter)', 'Record', 1), ('sound', 'Sound of the computer', 'Sound on' if self.own.sound else 'Sound off', 0), None, ('close', 'Close (Esc)', None, 0)]
         return [(k, t, None, self.tool == k) for k, t in TOOLS] + [None] + [('c', '', c, self.col == c) for c in COLOURS] + [None, ('undo', 'Undo (Ctrl+Z)', None, 0), ('save', 'Save (Ctrl+S)', 'Save', 0), ('copy', 'Copy (Enter)', 'Copy', 1), None, ('close', 'Close (Esc)', None, 0)]
-    def pick_bar(self): return [('photo', 'Picture', 'Picture', not self.video), ('video', 'Video', 'Video', self.video), None, ('full', 'Whole screen (F)', 'Whole screen', 0)] + ([('sound', 'Sound of the computer', 'Sound on' if self.own.sound else 'Sound off', 0)] if self.video else []) + [None, ('close', 'Close (Esc)', None, 0)]
+    def pick_bar(self): return [('photo', 'Picture', 'Picture', not self.video), ('video', 'Video', 'Video', self.video), None, ('full', 'Whole screen (F)', 'Whole screen', 0)] + ([('sound', 'Sound of the computer', 'Sound on' if self.own.sound else 'Sound off', 0)] if self.video else [('edit', 'Draw on it before it is saved (E)', 'Edit', self.edit)]) + [None, ('close', 'Close (Esc)', None, 0)]
     def toolbar(self, cr, items, ACC):
         def wide(i): return 13 if i is None else 26 if i[0] == 'c' else 34 if not i[2] else 26 + self.text(cr, i[2], 0, 0, 13, (0, 0, 0, 0))[0]
         ws = [wide(i) for i in items]; w = sum(ws) + 2*(len(ws) - 1) + 14; h = 46; X, Y, SW, SH = screen_size()
@@ -140,7 +139,7 @@ class Picker(Gtk.Window):
                 if hot and t and not v: tip = (t, cx)
                 elif hot and '(' in t: tip = (t, cx)
             self.keys.append((k, v, r, t)); q += a + 2
-        hint = tip or (('Click to write, Esc when done', x + w/2) if self.tool == 'text' and self.r else None if self.r else ('Drag an area, or click a window', x + w/2))
+        hint = tip or (('Click to write, Esc when done', x + w/2) if self.tool == 'text' and self.r else None if self.r else ('Draw a box, or click a window. Esc stops.', x + w/2))
         if hint: tw = self.text(cr, hint[0], 0, 0, 12, (0, 0, 0, 0))[0]; cr.save(); cr.translate(hint[1] - tw/2 - 10, y + h + 7); rounded(cr, tw + 20, 23, 8); cr.set_source_rgba(.085, .085, .095, .85); cr.fill(); cr.restore(); self.text(cr, hint[0], hint[1], y + h + 10, 12, (1, 1, 1, .95), mid=True)
     def glyph(self, cr, k, x, y):
         cr.save(); cr.translate(x, y); cr.set_source_rgb(1, 1, 1); cr.set_line_width(1.8); cr.set_line_cap(cairo.LINE_CAP_ROUND); cr.set_line_join(cairo.LINE_JOIN_ROUND); L = lambda *p: (cr.move_to(*p[0]), [cr.line_to(*q) for q in p[1:]], cr.stroke())
@@ -175,7 +174,7 @@ class Picker(Gtk.Window):
     def down(self, _, e):
         x, y = self.xy = (e.x_root, e.y_root)
         if e.type != Gdk.EventType.BUTTON_PRESS:
-            if self.r and not self.tool and not self.video: self.pull = None; self.do('copy')
+            if self.r and not self.tool: self.pull = None; self.do('copy')
             return True
         if e.button == 3: self.back(); return True
         if e.button != 1: return True
@@ -194,7 +193,14 @@ class Picker(Gtk.Window):
         if p and p['k'] == 'new' and not self.r and p['was']: self.r = p['was']
         if p and p['k'] == 'draw' and len(p['m']['p']) < 2 and p['m'] in self.marks: self.marks.remove(p['m'])
         if self.r and (self.r[2] < 5 or self.r[3] < 5): self.r = None
-        self.aim(); return True
+        if p and p['k'] == 'new' and self.r: self.picked()
+        else: self.aim()
+        return True
+    def picked(self):
+        """The area is known: nothing more to press, unless drawing was asked for."""
+        if self.video: r = self.r; self.end(); self.own.record(r)
+        elif self.edit: self.aim()
+        else: self.do('take')
     def finish_text(self):
         if self.write is not None and not self.write['t'].strip(): self.marks.remove(self.write)
         self.write = None
@@ -212,24 +218,25 @@ class Picker(Gtk.Window):
         elif k in dict(TOOLS): self.tool = None if self.tool == k else k
         elif k == 'undo': self.marks and self.marks.pop()
         elif k in ('photo', 'video'): self.video = k == 'video'
+        elif k == 'edit': self.edit = not self.edit
         elif k == 'sound': self.own.sound = not self.own.sound
-        elif k == 'full': X, Y, W, H = screen_size(); self.r = (X, Y, W, H)
+        elif k == 'full': X, Y, W, H = screen_size(); self.r = (X, Y, W, H); return self.picked()
         elif k == 'close': return self.end()
-        elif k == 'go': r = self.r; self.end(); return self.own.record(r)
-        elif k in ('save', 'copy'):
+        elif k in ('save', 'copy', 'take'):
             p = self.picture(); self.end()
-            if k == 'copy': c = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD); c.set_image(p); c.store(); return tell('Picture copied', 'Paste it anywhere with Ctrl+V.')
+            if k != 'save': c = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD); c.set_image(p); c.store()
+            if k == 'copy': return tell('Picture copied', 'Paste it anywhere with Ctrl+V.')
             f = free(os.path.join(folder(GLib.UserDirectory.DIRECTORY_PICTURES, 'Pictures/Screenshots'), f'Screenshot {stamp()}.png'))
             def write():
                 try: p.savev(f, 'png', [], []); return None
                 except GLib.Error as x: return x.message
-            return bg(write, lambda bad: tell('Could not save the picture', bad, icon='dialog-warning') if bad else tell('Picture saved', os.path.basename(f), f))
+            return bg(write, lambda bad: tell('Could not save the picture', bad, icon='dialog-warning') if bad else tell('Picture saved and copied' if k == 'take' else 'Picture saved', os.path.basename(f), f))
         self.aim()
     def picture(self):
         x, y, w, h = self.r; x, y = max(0, x), max(0, y); w, h = min(w, self.W - x), min(h, self.H - y); s = cairo.ImageSurface(cairo.FORMAT_RGB24, w, h); cr = cairo.Context(s); cr.translate(-x, -y); self.paint(cr); return Gdk.pixbuf_get_from_surface(s, 0, 0, w, h)
     def key(self, _, e):
         k = e.keyval; ctrl = e.state & Gdk.ModifierType.CONTROL_MASK; low = Gdk.keyval_name(Gdk.keyval_to_lower(k)) or ''
-        if k == Gdk.KEY_Escape: self.back()
+        if k == Gdk.KEY_Escape: self.back() if self.write is not None else self.end()     # only while writing a text it ends the text first
         elif self.write is not None and not ctrl:
             m = self.write; u = Gdk.keyval_to_unicode(k)
             if k == Gdk.KEY_BackSpace: m['t'] = m['t'][:-1]
@@ -237,30 +244,28 @@ class Picker(Gtk.Window):
             elif u >= 32 and u != 127: m['t'] += chr(u)
             self.area.queue_draw()
         elif ctrl and low == 'z': self.do('undo')
-        elif self.r and self.video and k in (Gdk.KEY_Return, Gdk.KEY_KP_Enter): self.do('go')
-        elif self.r and not self.video and (k in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) or ctrl and low == 'c'): self.do('copy')
-        elif self.r and not self.video and ctrl and low == 's': self.do('save')
-        elif self.r and not self.video and not ctrl and low in ('a', 'b', 'p', 'h', 't', 'x'): self.do(dict(a='arrow', b='box', p='pen', h='mark', t='text', x='blur')[low])
+        elif self.r and (k in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) or ctrl and low == 'c'): self.do('copy')
+        elif self.r and ctrl and low == 's': self.do('save')
+        elif self.r and not ctrl and low in ('a', 'b', 'p', 'h', 't', 'x'): self.do(dict(a='arrow', b='box', p='pen', h='mark', t='text', x='blur')[low])
+        elif low == 'e' and not self.r and not self.video: self.do('edit')
         elif low == 'f' or (not self.r and k in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_Print)): self.do('full')
         elif self.r and k in (Gdk.KEY_Left, Gdk.KEY_Right, Gdk.KEY_Up, Gdk.KEY_Down): x, y, w, h = self.r; self.r = (min(max(0, x + (k == Gdk.KEY_Right) - (k == Gdk.KEY_Left)), self.W - w), min(max(0, y + (k == Gdk.KEY_Down) - (k == Gdk.KEY_Up)), self.H - h), w, h); self.area.queue_draw()
         return True
 
 class Recorder(Glass):
-    """Counts down, films the area, shows a small pill with the time. Never inside the picture."""
+    """Films the area, shows a small pill with the time. Never inside the picture."""
     radius = 17
     def __init__(self, own, r):
-        super().__init__(Gdk.WindowTypeHint.NOTIFICATION); self.own = own; x, y, w, h = r; self.r = (x, y, max(16, w - w % 2), max(16, h - h % 2)); self.p = None; self.t0 = None; self.left = 3; self.over = False; self.bad = None
+        super().__init__(Gdk.WindowTypeHint.NOTIFICATION); self.own = own; x, y, w, h = r; self.r = (x, y, max(16, w - w % 2), max(16, h - h % 2)); self.p = None; self.t0 = None; self.over = False; self.bad = None
         self.set_accept_focus(False); self.set_keep_above(True); dot = Gtk.DrawingArea(); dot.set_size_request(12, 12); dot.set_valign(Gtk.Align.CENTER); dot.connect('draw', lambda _, cr: (cr.arc(6, 6, 5, 0, 7), cr.set_source_rgba(1, .27, .27, 1 if self.t0 is None or int(time.monotonic()*1.4) % 2 else .45), cr.fill()) and False); self.dot = dot
-        self.num = label('Starts in 3', ell=False); self.num.set_width_chars(9); self.add(pad(box(False, 9, dot, self.num, btn(sym('media-playback-stop', 14), self.stop, 'round', tip='Stop')), 6, 8, 6, 14)); self.get_child().show_all()
+        self.num = label('0:00', ell=False); self.num.set_width_chars(5); self.add(pad(box(False, 9, dot, self.num, btn(sym('media-playback-stop', 14), self.stop, 'round', tip='Stop')), 6, 8, 6, 14)); self.get_child().show_all()
         _, n = self.get_preferred_size(); X, Y, W, H = screen_size(); a, b = n.width, n.height; cx = min(max(X + 8, x + w//2 - a//2), X + W - a - 8); self.where = (cx, y - b - 12) if y - b - 12 >= Y + 4 else (cx, y + h + 12) if y + h + b + 12 <= Y + H - 4 else (x + w + 12, y + 8) if x + w + a + 12 <= X + W else (x - a - 12, y + 8) if x - a - 12 >= X else None
-        at = self.where or (X + (W - a)//2, Y + (H - b)//2); self.grab_back(*at, a, b); self.move(*at); self.show(); self.move(*at); GLib.timeout_add(700, self.count)
+        at = self.where or (X + (W - a)//2, Y + (H - b)//2); self.grab_back(*at, a, b); self.move(*at); self.show(); self.move(*at); GLib.timeout_add(120, self.count)
     def grab_back(self, x, y, w, h): self.spot_at = (x, y); self.back = Scene.grab(x, y, w, h)
     def line(self): return None if self.t0 is None else self.clock()
     def clock(self): s = int(time.monotonic() - self.t0); return f'{s//60}:{s % 60:02}'
     def count(self):
         if self.over: return False
-        self.left -= 1
-        if self.left: self.num.set_text(f'Starts in {self.left}'); return True
         if not self.where: self.hide()   # the whole screen is filmed: the clock at the bottom shows the time instead
         GLib.timeout_add(180, self.roll); return False
     def roll(self):

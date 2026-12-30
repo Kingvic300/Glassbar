@@ -96,10 +96,10 @@ class IPhone:
             if not d or not d.get('Paired'): continue
             apple = ANCS in (u.lower() for u in d.get('UUIDs', ())) or NEWS in self.chars(p) or d.get('Address') == cfg.get('iphone')
             if apple and (not best or d.get('Connected')): best = p
-        if best and (self.linking or cfg.get('iphone')):
+        if best and (cfg.get('iphone') or self.linking and self.objs[best][DEV].get('Connected')):     # an old pairing alone is no link
             d = self.objs[best][DEV]; self.path = best; self.name = d.get('Alias') or 'iPhone'; self.on = bool(d.get('Connected')); self.pc = self.objs[best].get(BZ + '.Battery1', {}).get('Percentage', self.pc if self.on else None)
             if cfg.get('iphone') != d.get('Address'): cfg['iphone'] = d.get('Address'); save_cfg()
-            if self.linking: self.link_end(); self.word = ''
+            if self.linking and self.on: self.link_end(); self.word = ''
             if self.on and not self.ready and d.get('ServicesResolved'): self.attach()
         self.told(); return False
     def lost(self): self.on = self.ready = False; self.jobs.clear(); self.job = None; self.buf = b''; self.song = {}; self.can = set(); self.notes.clear(); self.pc = None; self.tries = 0; [self.unpop(u) for u in list(self.pops)]
@@ -226,7 +226,7 @@ class IPhone:
             if not a: self.word = 'This PC has no Bluetooth'; return self.told()
             self.linking = True; p = o[a][ADA]; self.was = (False, p.get('Pairable', True)); AM = BZ + '.AgentManager1'
             self.sets(a, [(k, True) for k in ('Powered', 'Pairable', 'Discoverable')], self.advertise)
-            self.call('/org/bluez', AM, 'RegisterAgent', GLib.Variant('(os)', (AGENT, 'DisplayYesNo')), lambda: self.call('/org/bluez', AM, 'RequestDefaultAgent', GLib.Variant('(o)', (AGENT,)))); self.end = GLib.timeout_add_seconds(180, lambda: (setattr(self, 'end', 0), setattr(self, 'word', 'No phone was linked'), self.link_end()) and False); self.told()
+            self.call('/org/bluez', AM, 'RegisterAgent', GLib.Variant('(os)', (AGENT, 'DisplayYesNo')), lambda: self.call('/org/bluez', AM, 'RequestDefaultAgent', GLib.Variant('(o)', (AGENT,)))); self.end = GLib.timeout_add_seconds(180, lambda: (setattr(self, 'end', 0), setattr(self, 'word', 'The iPhone did not connect. Is its Bluetooth on, and is it near?' if cfg.get('iphone') else 'No phone was linked'), self.link_end()) and False); self.told()
         self.call('/', OM, 'GetManagedObjects', None, go, lambda e: (setattr(self, 'word', 'Bluetooth does not answer'), self.told()))
     def link_end(self):
         if not self.linking: return
