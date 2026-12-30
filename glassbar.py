@@ -26,7 +26,7 @@ DEFAULT = {
     "pause": 5,
     "sun": False,
     "dark": None,
-    "corners": {"tl": "overview", "tr": None, "bl": None, "br": "desktop"},
+    "corners": {"tl": "overview", "tr": None, "bl": None, "br": "desktop", "t": "overview"},
     "look": True,
     "lyrics": False,
     "note_at": None,
@@ -76,7 +76,7 @@ button:focus { background: rgba(255,255,255,.11); }
 .round:hover { background: rgba(255,255,255,.16); }
 .round.on { background: ACCENT; } .round.on * { color: #1a1a1a; } .round.on:hover { background: shade(ACCENT, 1.08); }
 .mini { padding: 7px; } .tiny { padding: 6px; }
-.stat { padding: 6px 7px; } .stat.on { background: rgba(255,255,255,.14); } .stat.vpn * { color: ACCENT; }
+.stat { padding: 6px 7px; } .stat.on { background: rgba(255,255,255,.14); }
 .now { padding: 2px 6px; } .now * { font-size: 11px; } .now .filming { color: #ff7a7a; }
 .num { background: ACCENT; border-radius: 99px; min-width: 28px; min-height: 28px; } .num * { color: #1a1a1a; }
 .mode { background: rgba(255,255,255,.07); border-radius: 8px; padding: 9px 4px; } .mode.on { background: ACCENT; } .mode.on * { color: #1a1a1a; } .mode:disabled { opacity: .35; }
@@ -144,6 +144,21 @@ def draw_battery(cr, pc, plug):
         cr.new_path()
         for x, y in ((12.9, .6), (7.9, 7.7), (11.1, 7.7), (10.1, 13.4), (15.1, 6.2), (11.9, 6.2)): cr.line_to(x, y)
         cr.close_path(); cr.set_line_join(cairo.LINE_JOIN_ROUND); cr.set_source_rgba(0, 0, 0, .75); cr.set_line_width(1.8); cr.stroke_preserve(); cr.set_source_rgb(1, 1, 1); cr.fill()
+def draw_glyph(cr, kind, on=False, off=False, acc=(1, 1, 1)):
+    """Icons of the strip that go with the battery, 18 x 18. menu: two sliders. shield: filled with a tick while a VPN is on. bell: filled when something is new, crossed out when quiet."""
+    cr.new_path(); cr.set_line_width(1.4); cr.set_line_cap(cairo.LINE_CAP_ROUND); cr.set_line_join(cairo.LINE_JOIN_ROUND); cr.set_source_rgba(1, 1, 1, .55 if off else .95)
+    if kind == 'menu':
+        for y, x in ((5.2, 11.9), (12.8, 6.1)):
+            cr.save(); cr.translate(1.7, y - 2.9); rounded(cr, 14.6, 5.8, 2.9); cr.restore(); cr.set_source_rgba(1, 1, 1, .62); cr.set_line_width(1.2); cr.stroke(); cr.arc(x + (1.5 if x > 9 else -1.5), y, 1.75, 0, 7); cr.set_source_rgb(1, 1, 1); cr.fill()
+    elif kind == 'shield':
+        cr.move_to(9, 1.6); cr.curve_to(10.9, 3, 13.1, 3.7, 15.2, 3.8); cr.curve_to(15.6, 9.6, 13.8, 14.1, 9, 16.5); cr.curve_to(4.2, 14.1, 2.4, 9.6, 2.8, 3.8); cr.curve_to(4.9, 3.7, 7.1, 3, 9, 1.6); cr.close_path()
+        if on: cr.set_source_rgb(*acc); cr.fill_preserve(); cr.stroke(); cr.set_source_rgb(.08, .08, .1); cr.set_line_width(1.8); cr.move_to(6, 9); cr.line_to(8.2, 11.2); cr.line_to(12.1, 6.8); cr.stroke()
+        else: cr.stroke(); cr.arc(9, 7.7, 1.5, 0, 7); cr.fill(); cr.move_to(9, 8.6); cr.line_to(9, 11.2); cr.stroke()
+    else:
+        cr.move_to(2.9, 13); cr.curve_to(4.6, 11.4, 4.3, 9.4, 4.5, 7.3); cr.curve_to(4.9, .2, 13.1, .2, 13.5, 7.3); cr.curve_to(13.7, 9.4, 13.4, 11.4, 15.1, 13); cr.close_path()
+        if on and not off: cr.fill_preserve()
+        cr.stroke(); cr.arc(9, 14.3, 2, .35, math.pi - .35); cr.stroke()
+        if off: cr.set_source_rgba(1, 1, 1, .9); cr.move_to(2.4, 2.4); cr.line_to(15.6, 16.2); cr.stroke()
 def btn(child, cb, *names, tip=None):
     b = Gtk.Button(); b.add(child); b.set_relief(Gtk.ReliefStyle.NONE); b.set_can_focus(False); cls(b, *names)   # no focus: a stray Space must not press it
     if cb: b.connect('clicked', lambda *_: cb())
@@ -1164,9 +1179,12 @@ class Status(Bar):
     def __init__(self, shell):
         super().__init__(shell); self.st = {}; T = shell.toggle_from
         def ic(name, cb, tip): i = sym(name, 15); b = btn(i, cb, 'stat', tip=tip); b.img = i; b.set_valign(Gtk.Align.CENTER); return b
-        self.up = ic('pan-up', lambda: T(shell.quick), 'Quick settings (right-click: app tray icons)'); self.up.connect('button-press-event', lambda _, e: e.button == 3 and (shell.tray.set(not shell.tray.on) or True)); self.vpn = ic('security-high', lambda: spawn('nm-connection-editor'), 'VPN')
+        def own(kind, cb, tip):
+            a = Gtk.DrawingArea(); a.set_size_request(18, 18); a.set_valign(Gtk.Align.CENTER); a.show(); b = btn(a, cb, 'stat', tip=tip); b.set_valign(Gtk.Align.CENTER); b.lit = b.off = False; b.face = a
+            a.connect('draw', lambda _, cr: draw_glyph(cr, kind, b.lit, b.off, tuple(int(cfg['accent'][i:i+2], 16)/255 for i in (1, 3, 5)))); return b
+        self.up = own('menu', lambda: T(shell.quick), 'Quick settings (right-click: app tray icons)'); self.up.connect('button-press-event', lambda _, e: e.button == 3 and (shell.tray.set(not shell.tray.on) or True)); self.vpn = own('shield', lambda: spawn('nm-connection-editor'), 'VPN')
         self.net = ic('network-wireless-signal-excellent', lambda: T(shell.quick), 'Network'); self.vol = ic('audio-volume-high', lambda: T(shell.quick), 'Volume')
-        self.cell = Gtk.DrawingArea(); self.cell.set_size_request(26, 14); self.cell.set_valign(Gtk.Align.CENTER); self.charge = (50, False); self.cell.connect('draw', lambda _, cr: draw_battery(cr, *self.charge)); self.cell.show(); self.bat = btn(self.cell, lambda: T(shell.power), 'stat', tip='Battery'); self.bat.set_valign(Gtk.Align.CENTER); self.muted = False; self.news = 0; self.bell = ic('notifications', lambda: T(shell.notes), 'Notifications'); self.bell.connect_after('draw', self.draw_dot)
+        self.cell = Gtk.DrawingArea(); self.cell.set_size_request(26, 14); self.cell.set_valign(Gtk.Align.CENTER); self.charge = (50, False); self.cell.connect('draw', lambda _, cr: draw_battery(cr, *self.charge)); self.cell.show(); self.bat = btn(self.cell, lambda: T(shell.power), 'stat', tip='Battery'); self.bat.set_valign(Gtk.Align.CENTER); self.muted = False; self.news = 0; self.bell = own('bell', lambda: T(shell.notes), 'Notifications'); self.bell.connect_after('draw', self.draw_dot)
         self.vol.add_events(Gdk.EventMask.SCROLL_MASK); self.vol.connect('scroll-event', self.wheel)
         self.t1, self.t2 = label('', x=1, ell=False), label('', x=1, ell=False); now = btn(box(True, 0, self.t1, self.t2), lambda: shell.shots.rec.stop() if shell.shots.rec else T(shell.cal), 'now'); now.set_valign(Gtk.Align.CENTER)
         b = pad(box(False, 3), 4, 8, 4, 8); sep = lambda: pad(cls(Gtk.Box(), 'line'), 9, 5, 9, 5)
@@ -1204,7 +1222,8 @@ class Status(Bar):
             m = re.search(re.escape(wl) + r':\s+\S+\s+([\d.]+)', rd('/proc/net/wireless')); q = float(m[1])/70 if m else 1
             self.icon(self.net, 'network-wireless-signal-' + ('excellent' if q > .75 else 'good' if q > .5 else 'ok' if q > .25 else 'weak'), 'Wi-Fi connected')
         else: self.icon(self.net, 'network-wireless-offline', 'Not connected')
-        c = self.vpn.get_style_context(); (c.add_class if vpn else c.remove_class)('vpn'); self.vpn.set_tooltip_text('VPN on: ' + ', '.join(vpn) if vpn else 'VPN off')
+        if self.vpn.lit != bool(vpn): self.vpn.lit = bool(vpn); self.vpn.face.queue_draw()
+        self.vpn.set_tooltip_text('VPN on: ' + ', '.join(vpn) if vpn else 'VPN off')
         P = '/sys/class/power_supply'; bat = next((d for d in sorted(os.listdir(P)) if d.startswith('BAT')), None) if os.path.isdir(P) else None; self.bat.set_no_show_all(not bat); self.bat.set_visible(bool(bat))
         if bat:
             pc = int(rd(f'{P}/{bat}/capacity') or 0); st = rd(f'{P}/{bat}/status'); at = (pc, st == 'Charging'); self.bat.set_tooltip_text(f'Battery {pc}%, {st.lower()}')
@@ -1242,8 +1261,8 @@ class Status(Bar):
     def draw_dot(self, w, cr):
         if self.news: cr.set_source_rgb(*(int(cfg['accent'][i:i+2], 16)/255 for i in (1, 3, 5))); cr.arc(w.get_allocated_width() - 8, 8, 3.5, 0, 6.2832); cr.fill()
         return False
-    def dot(self, n): self.news = n; self.bell.queue_draw()
-    def quiet(self, on): self.muted = on; self.icon(self.bell, 'notifications-disabled' if on else 'notifications', 'Do not disturb is on' if on else 'Notifications')
+    def dot(self, n): self.news = n; self.bell.lit = bool(n); self.bell.queue_draw()
+    def quiet(self, on): self.muted = on; self.bell.off = on; self.bell.set_tooltip_text('Do not disturb is on' if on else 'Notifications'); self.bell.queue_draw()
     def feed(self, d): self.volume(d['vol'], d['mute']); self.quiet(d['dnd'])
     def mark(self):
         """Join the strip to an open card, and light the button that owns it."""

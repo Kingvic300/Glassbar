@@ -99,7 +99,7 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 - **Tasks with a time:** type "Call home tomorrow 6pm" in the to-do widget. Right-click a task for more
 - **Focus timer:** in the calendar card, or right-click a task
 - **Volume per app:** quick settings, the list button beside the volume
-- **Extras** in the settings: night light by the sun, lyrics, quick look, hot corners
+- **Extras** in the settings: night light by the sun, lyrics, quick look, hot corners, top edge (rest the mouse there to see all windows and desktops)
 - **Notifications**: glassbar shows them after you log out and in once. Right-click a pop-up to silence its app. Place and seconds are under Extras. If glassbar does not run, the XFCE program shows them
 - Recording needs `ffmpeg`; PDF pages in quick look need `poppler-utils`
 

@@ -47,18 +47,20 @@ CORNERS = (('tl', 'Top left'), ('tr', 'Top right'), ('bl', 'Bottom left'), ('br'
 DOES = ((None, 'Nothing'), ('overview', 'All windows'), ('desktop', 'Show the desktop'), ('start', 'Start menu'), ('search', 'Search'), ('quick', 'Quick settings'), ('notifications', 'Notifications'), ('tiles', 'Tiles'), ('layouts', 'Saved layouts'), ('shot', 'Picture of the screen'), ('lock', 'Lock'))
 class Corners:
     """Asks for the pointer a few times a second. A window in the corner could be covered by others, this cannot."""
-    def __init__(self, shell): self.shell = shell; self.here = None; self.n = 0; self.done = False; self.timer = 0; self.lay()
+    def __init__(self, shell): self.shell = shell; self.here = None; self.n = 0; self.done = False; self.timer = 0; cfg['corners'].setdefault('t', 'overview'); self.lay()
     def lay(self):
         on = any(cfg['corners'].values())
         if on and not self.timer: self.timer = GLib.timeout_add(110, self.look)
         elif not on and self.timer: GLib.source_remove(self.timer); self.timer = 0
     def look(self):
-        x, y, down = self.shell.tiler.mouse(); X, Y, W, H = screen_size(); l, r, t, b = x <= X + 1, x >= X + W - 2, y <= Y + 1, y >= Y + H - 2; c = ('t' if t else 'b') + ('l' if l else 'r') if (l or r) and (t or b) else None
+        x, y, down = self.shell.tiler.mouse(); X, Y, W, H = screen_size(); l, r, t, b = x <= X + 1, x >= X + W - 2, y <= Y + 1, y >= Y + H - 2; c = ('t' if t else 'b') + ('l' if l else 'r') if (l or r) and (t or b) else 't' if t and X + 40 <= x < X + W - 40 else None
         if c != self.here: self.here = c; self.n = 0; self.done = False
         elif c and not self.done:
             self.n += 1
             if down: self.done = True   # dragging something there is not a wish
-            elif self.n >= 2: self.done = True; self.go(cfg['corners'].get(c))
+            elif self.n >= (3 if c == 't' else 2):   # the edge is easier to touch by accident
+                self.done = True
+                if not (c == 't' and self.shell.over.get_visible()): self.go(cfg['corners'].get(c))
         return True
     def go(self, what):
         s = self.shell; a = s.scr.get_active_window()
