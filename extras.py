@@ -171,7 +171,7 @@ class Emoji(Typer):
 # ---------- shortcuts ----------
 class Keys(Popup):
     """Every shortcut on one card."""
-    SETS = (('Glassbar', (('Super', 'Start menu'), ('Super Space', 'Search, sums and files'), ('Super V', 'Clipboard history'), ('Super .', 'Emoji'), ('Super N', 'Notifications'), ('Super A', 'Quick settings'), ('Super 1 … 9', 'Open or switch to a dock app'), ('Super B', 'Backgrounds'), ('Super Shift B', 'Next background'), ('Super /', 'This list'))),
+    SETS = (('Glassbar', (('Super', 'Start menu'), ('Super Space', 'Search, also inside files'), ('Super V', 'Clipboard history'), ('Super .', 'Emoji'), ('Super N', 'Notifications'), ('Super A', 'Quick settings'), ('Super M', 'Memory, close heavy apps'), ('Super C', 'Timetable'), ('Super 1 … 9', 'Open or switch to a dock app'), ('Super B', 'Backgrounds'), ('Super Shift B', 'Next background'), ('Super /', 'This list'))),
             ('Windows', (('Super Tab', 'All windows'), ('Alt Tab', 'Switch app'), ('Alt `', 'Next window of the same app'), ('Super Z', 'Tiles for the window in front'), ('Super Shift Z', 'Tile all windows'), ('Super S', 'Saved layouts'), ('Super ←  →', 'Half of the screen'), ('Super ↑', 'Full size'), ('Super ↓', 'Minimize'), ('Super D', 'Show the desktop'), ('Wheel on a dock icon', 'Go through its windows'), ('Middle-click a dock icon', 'New window'))),
             ('Apps and system', (('Super E', 'Files'), ('Super T', 'Terminal'), ('Super W', 'Browser'), ('Super R', 'Run a command'), ('Super P', 'Displays'), ('Super L', 'Lock'), ('Print', 'Picture of the screen'), ('Super Shift R', 'Record the screen'), ('Super Shift F', 'Focus timer'), ('Space', 'Look at a file in Thunar'))))
     def __init__(self, shell):

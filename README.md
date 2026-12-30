@@ -1,6 +1,6 @@
 # Glassbar
 
-A glass desktop for XFCE on X11: dock, start menu, search, quick settings, widgets, live window previews, calendar with reminders, focus timer, screenshots and recording, notifications, song lyrics, night light, saved window layouts, clipboard history, emoji picker, plus matching login screen, lock screen and password prompts.
+A glass desktop for XFCE on X11: dock, start menu, search, quick settings, widgets, live window previews, calendar with reminders, focus timer, screenshots and recording, notifications, song lyrics, night light, saved window layouts, clipboard history, emoji picker, search inside files, class timetable, memory and battery care, Bluetooth and Wi-Fi without extra windows, phone link, plus matching login screen, lock screen and password prompts.
 
 ![Desktop with widgets](docs/img/desktop.jpg)
 
@@ -34,7 +34,11 @@ Tested on Kali Linux with XFCE 4.20. The installer also knows the packages for D
 
 ## Keys
 
-Super: Start. Super+Space: search. Super+A: quick settings. Super+V: clipboard. Super+. : emoji. Super+N: notifications. Super+1 to 9: apps on the dock. Super+B: backgrounds. Super+Z: window tiles, or drag a window to the top edge. Alt+Tab: windows. Super+Tab: all windows. Super+S: saved layouts. Print: picture of the screen. Super+Shift+R: record it. Super+Shift+F: focus timer. Space on a file in Thunar: quick look. Super+/ shows them all.
+Super: Start. Super+Space: search. Super+A: quick settings. Super+M: memory. Super+C: timetable. Super+V: clipboard. Super+. : emoji. Super+N: notifications. Super+1 to 9: apps on the dock. Super+B: backgrounds. Super+Z: window tiles, or drag a window to the top edge. Alt+Tab: windows. Super+Tab: all windows. Super+S: saved layouts. Print: picture of the screen. Super+Shift+R: record it. Super+Shift+F: focus timer. Space on a file in Thunar: quick look. Super+/ shows them all.
+
+## Phone
+
+The phone card uses [KDE Connect](https://kdeconnect.kde.org), on the PC and on the phone. Glassbar offers to install it on the PC. Notifications of the phone then pop up like all others, and files go both ways.
 
 ## Remove
 
@@ -44,7 +48,7 @@ If the lock screen ever makes trouble: Ctrl+Alt+F3, log in, `loginctl unlock-ses
 
 ## Privacy
 
-Clipboard and notifications stay in memory only. The weather widget sends the city you type to open-meteo.com. A picture link is fetched from that site. Lyrics are off at first; when on, song and artist go to lrclib.net. Nothing else leaves the PC.
+Clipboard and notifications stay in memory only. The weather widget sends the city you type to open-meteo.com. A picture link is fetched from that site. Lyrics are off at first; when on, song and artist go to lrclib.net. Search reads your documents into a list that stays in `~/.cache/glassbar`; switch it off under Extras. Once a day glassbar asks GitHub for the newest version number; switch it off under "This desktop". Nothing else leaves the PC.
 
 ## License
 

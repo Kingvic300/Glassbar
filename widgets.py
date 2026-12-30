@@ -44,14 +44,14 @@ class Widget(Glass):
 class Clock(Widget):
     """The centre piece: no card, just the time on the picture, like on the login screen."""
     key, name = 'clock', 'Clock'; H = 336; wide = property(lambda self: min(860, screen_size()[2] - 2*(SIDE + W + GAP)))
-    def make(self): self.now = None; self.face = Gtk.DrawingArea(); self.face.set_size_request(self.wide - 36, self.H - 32); self.face.connect('draw', self.show_time); return self.face
+    def make(self): self.now = self.soon = None; self.face = Gtk.DrawingArea(); self.face.set_size_request(self.wide - 36, self.H - 32); self.face.connect('draw', self.show_time); return self.face
     def paint(self, w, cr): cr.set_operator(cairo.OPERATOR_SOURCE); cr.set_source_rgba(0, 0, 0, 0); cr.paint(); cr.set_operator(cairo.OPERATOR_OVER); return False
     def tick(self):
-        n = datetime.datetime.now(); k = (n.date(), n.hour, n.minute)
+        n = datetime.datetime.now(); t = getattr(self.desk.shell, 'table', None); self.soon = t and t.line(n); k = (n.date(), n.hour, n.minute, self.soon)
         if k != self.now: self.now = k; self.face.queue_draw()
     def show_time(self, a, cr):
         w, h = a.get_allocated_width(), a.get_allocated_height(); n = datetime.datetime.now(); last = datetime.date(n.year, 12, 31); left = (last - n.date()).days; big = min(176, int(w*.27))
-        rows = [(n.strftime('%-I:%M'), 'Open Sans Light', big, 1), (n.strftime('%A, %-d %B'), 'Open Sans SemiBold', max(19, big//7), .96), (f'Week {n.isocalendar()[1]}  ·  ' + (f'{left} days left in {n.year}' if left > 1 else 'Last day of the year' if not left else f'1 day left in {n.year}'), 'Open Sans', max(14, big//11), .95)]
+        rows = [(n.strftime('%-I:%M'), 'Open Sans Light', big, 1), (n.strftime('%A, %-d %B'), 'Open Sans SemiBold', max(19, big//7), .96), (self.soon or f'Week {n.isocalendar()[1]}  ·  ' + (f'{left} days left in {n.year}' if left > 1 else 'Last day of the year' if not left else f'1 day left in {n.year}'), 'Open Sans', max(14, big//11), .95)]
         lay = []
         for t, font, px, v in rows:
             l = self.face.create_pango_layout(t); f = Pango.FontDescription(font); f.set_absolute_size(px*Pango.SCALE); l.set_font_description(f); ink, box_ = l.get_pixel_extents(); lay.append((l, ink, v))
@@ -175,7 +175,7 @@ class System(Widget):
             try:
                 if open(p + '/name').read().strip() in ('coretemp', 'k10temp') and os.path.exists(p + '/temp1_input'): self.zone = p + '/temp1_input'
             except OSError: pass
-        b = btn(r, lambda: spawn('xfce4-taskmanager'), 'bare', tip='Open task manager'); return b
+        b = btn(r, lambda: self.desk.shell.toggle_from(self.desk.shell.mem), 'bare', tip='What uses the memory'); return b
     def ring(self, a, cr, k):
         f, t, _ = self.v[k]; cr.scale(self.D/62, self.D/62); cr.set_line_width(5); cr.set_line_cap(cairo.LINE_CAP_ROUND); cr.arc(31, 31, 27, 0, 2*math.pi); cr.set_source_rgba(1, 1, 1, .20); cr.stroke()
         if f > .005: cr.arc(31, 31, 27, -math.pi/2, -math.pi/2 + 2*math.pi*min(1, f)); cr.set_source_rgb(*((1, .42, .42) if f > .9 else ACC)); cr.stroke()
@@ -236,7 +236,10 @@ class Music(Widget):
         if on: self.follow(True)
     def beat(self):
         if not (self.lines and self.m and self.m['on'] and self.face.get_visible_child_name() == 'text'): self.clockwork = 0; return False
-        self.follow(); return True
+        self.follow(); wait = 60
+        if self.slid == 1:   # nothing moves until the next line
+            n = self.lines[self.at_line + 1][0] - .25 - self.played()/1e6 if self.at_line + 1 < len(self.lines) else 1; wait = int(min(1, max(.04, n))*1000)
+        self.clockwork = GLib.timeout_add(wait, self.beat); return False
     def follow(self, now=False):
         t = self.played()/1e6 + .25; i = sum(x[0] <= t for x in self.lines) - 1
         if i != self.at_line: self.slid = 1 if now or abs(i - self.at_line) > 1 else 0; self.at_line = i; self.text.queue_draw()

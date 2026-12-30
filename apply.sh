@@ -60,24 +60,7 @@ setp xfwm4 /general/button_layout string 'O|HMC'
 setp xfwm4 /general/show_dock_shadow bool false   # it leaves pale square corners around the round bars
 setp xsettings /Gtk/DecorationLayout string 'menu:minimize,maximize,close'
 # shortcuts
-xfconf-query -c xfce4-keyboard-shortcuts -p /commands/custom/Super_L -r 2>/dev/null
-K=xfce4-keyboard-shortcuts
-# a Super tap arrives as Ctrl+Escape through xcape, binding Super_L too would fire twice
-for k in '<Primary>Escape' '<Alt>F1'; do setp $K "/commands/custom/$k" string 'gapplication action org.glassbar.Shell start'; done
-setp $K '/commands/custom/<Super>space' string 'gapplication action org.glassbar.Shell search'
-setp $K '/commands/custom/<Super>a' string 'gapplication action org.glassbar.Shell quick'
-for k in v:clipboard period:emoji n:notifications slash:keys; do setp $K "/commands/custom/<Super>${k%%:*}" string "gapplication action org.glassbar.Shell ${k#*:}"; done
-# window tiles. Super+arrows were the window manager's own halves, ours leave a gap and ask for the other half
-for k in '<Super>b:backgrounds' '<Shift><Super>b:nextbackground' '<Super>z:tiles' '<Shift><Super>z:tileall' '<Super>Left:left' '<Super>Right:right'; do setp $K "/commands/custom/${k%%:*}" string "gapplication action org.glassbar.Shell ${k#*:}"; done
-for k in Left Right; do xfconf-query -c $K -p "/xfwm4/custom/<Super>$k" -r 2>/dev/null; done
-for k in '<Super>Tab:overview' 'Print:shot' '<Shift><Super>r:record' '<Shift><Super>f:focus' '<Super>s:layouts'; do setp $K "/commands/custom/${k%%:*}" string "gapplication action org.glassbar.Shell ${k#*:}"; done
-xfconf-query -c $K -p '/xfwm4/custom/<Super>Tab' -r 2>/dev/null
-for n in 1 2 3 4 5 6 7 8 9; do setp $K "/commands/custom/<Super>$n" string "gapplication action org.glassbar.Shell app$n"; done
-# Alt+Tab moves from xfwm4 to glassbar
-for k in '<Alt>Tab' '<Alt><Shift>Tab'; do xfconf-query -c $K -p "/xfwm4/custom/$k" -r 2>/dev/null; done; sleep .5
-setp $K '/commands/custom/<Alt>grave' string 'gapplication action org.glassbar.Shell window'
-setp $K '/commands/custom/<Alt>Tab' string 'gapplication action org.glassbar.Shell next'
-for k in '<Alt><Shift>Tab' '<Alt><Shift>ISO_Left_Tab'; do setp $K "/commands/custom/$k" string 'gapplication action org.glassbar.Shell previous'; done
+bash "$G/keys.sh"
 # colour, window buttons, and apps that draw their own title bar
 "$PY" "$G/look.py"
 # a tap on Super opens Start. xcape turns the tap into Ctrl+Escape, Super+key stays free
@@ -103,7 +86,7 @@ cat > "$C/autostart/glassbar.desktop" <<D
 Type=Application
 Name=glassbar
 Comment=Dock, start menu, search and quick settings
-Exec=sh -c "python3 $G/appbuttons.py; for i in 1 2 3 4 5; do python3 $G/glassbar.py && break; sleep 1; done"
+Exec=sh -c "python3 $G/appbuttons.py; exec sh $G/run.sh"
 OnlyShowIn=XFCE;
 D
-has org.glassbar.Shell || (setsid python3 "$G/glassbar.py" >"${XDG_RUNTIME_DIR:-/tmp}/glassbar.log" 2>&1 &)
+has org.glassbar.Shell || (setsid sh "$G/run.sh" >"${XDG_RUNTIME_DIR:-/tmp}/glassbar.log" 2>&1 &)

@@ -110,7 +110,7 @@ class Agenda:
                 t = self.begin(e, d); early = dt.timedelta(minutes=e.get('early', 10) if e.get('time') else 1440 if e.get('early') == 1440 else 0)
                 if t - early <= now < t + dt.timedelta(hours=10) and self.once(f"{e['text']}|{t.isoformat()}|{e.get('early')}", now):   # also what came due while the computer slept
                     left = round((t - now).total_seconds()/60); when = 'Today' if not e.get('time') and off == 0 else 'Tomorrow' if not e.get('time') else clock(t) + (f', in {left} minutes' if 1 < left < 60 else '' if left <= 1 and left >= -1 else f', it was {-left} minutes ago' if -60 < left < 0 else ''); ring('message-new-instant'); notify(e['text'], when, 'x-office-calendar')
-        w = self.shell.desk and self.shell.desk.live.get('tasks')
+        self.shell.table.tick(now); w = self.shell.desk and self.shell.desk.live.get('tasks')
         for i in (w.items if w else ()):
             if i.get('at') and not i['done'] and not i.get('told'):
                 try: t = dt.datetime.fromisoformat(i['at'])

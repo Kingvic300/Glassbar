@@ -52,6 +52,7 @@ class Settings(Glass):
         if k == 'login': self.login_state()
         if k == 'dock': self.dock_state()
         if k == 'extra': self.extra_state()
+        if k == 'about': self.about_state()
     def say(self, t, kind='dim'):
         c = self.say_.get_style_context(); [c.remove_class(n) for n in ('dim', 'err', 'good')]; c.add_class(kind); self.say_.set_text(t); self.say_.set_tooltip_text(t or None)
     def do(self, busy, work, done):
@@ -216,6 +217,12 @@ class Settings(Glass):
             cfg['look'] = on; save_cfg()
             try: quicklook.hook(on); self.say('Works from the next login, when Thunar starts again.' if on else 'Off from the next login.', 'good')
             except OSError as e: self.say(f'That did not work: {e}', 'err')
+        def put2(k):
+            def f(on): cfg[k] = on; save_cfg()
+            return f
+        def inside(on):
+            cfg['inside'] = on; save_cfg(); s.search.indexed = 0
+            if not on: import finder; bg(finder.forget)
         def words(on): m = s.desk.live.get('music'); cfg['lyrics'] = on; save_cfg(); m and m.look_up()
         self.sun_t = text('', 'dim', 'small'); self.sun_sw, self.look_sw, self.lyr_sw = self.switch(cfg['sun'], lambda on: s.sun.auto(on)), self.switch(cfg['look'], look), self.switch(cfg['lyrics'], words)
         g = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
@@ -223,7 +230,7 @@ class Settings(Glass):
         for i, (c, n) in enumerate(ambient.CORNERS): r = cls(box(False, 8), 'bar'); r.pack_start(label(n), True, True, 0); r.pack_start(self.choice(ambient.DOES, cfg['corners'].get(c), corner(c)), False, False, 0); g.attach(r, i % 2, i//2, 1, 1)
         r = cls(box(False, 8), 'bar'); r.pack_start(label('Top edge, rest the mouse there'), True, True, 0); r.pack_start(self.choice(ambient.DOES, cfg['corners'].get('t'), corner('t')), False, False, 0); g.attach(r, 0, 2, 2, 1)
         return box(True, 10, label('Extras', 'title'), self.row('Night light by the sun', self.sun_t, self.sun_sw), self.row('Lyrics on the music card', 'Follows the song. Sends song and artist to lrclib.net.', self.lyr_sw), self.row('Quick look', 'Press Space on a file in Thunar', self.look_sw),
-            self.row('Focus timer', 'Do not disturb is on while you work', self.choice(mins((15, 20, 25, 30, 45, 50, 60, 90)), cfg['focus'], put('focus')), label('break', 'dim', 'small', ell=False), self.choice(mins((3, 5, 10, 15)), cfg['pause'], put('pause'))), self.row('Notifications', 'Where they pop up, and for how long. Right-click one to silence its app.', self.choice(notes.PLACES, cfg['note_at'], put('note_at')), self.choice([(n, f'{n} seconds') for n in (3, 6, 10, 15)], cfg['note_for'], put('note_for'))), pad(box(True, 3, label('Hot corners and top edge', 'h'), text('Push the mouse all the way in', 'dim', 'small')), 8), g)
+            self.row('Focus timer', 'Do not disturb is on while you work', self.choice(mins((15, 20, 25, 30, 45, 50, 60, 90)), cfg['focus'], put('focus')), label('break', 'dim', 'small', ell=False), self.choice(mins((3, 5, 10, 15)), cfg['pause'], put('pause'))), self.row('Notifications', 'Where they pop up, and for how long. Right-click one to silence its app.', self.choice(notes.PLACES, cfg['note_at'], put('note_at')), self.choice([(n, f'{n} seconds') for n in (3, 6, 10, 15)], cfg['note_for'], put('note_for'))), self.row('Battery care', 'A word at 20% and 10%, and saver mode until you plug in', self.switch(cfg['care'], put2('care'))), self.row('Memory warning', 'Tells you before the PC gets slow. Click the System widget to see all apps.', self.switch(cfg['mem_warn'], put2('mem_warn'))), self.row('Search inside files', 'Super+Space finds words in PDFs, documents and notes. The list stays on this PC.', self.switch(cfg['inside'], inside)), pad(box(True, 3, label('Hot corners and top edge', 'h'), text('Push the mouse all the way in', 'dim', 'small')), 8), g)
     def extra_state(self):
         a, b = self.shell.sun.times(); f = lambda t: t.strftime('%-I:%M ') + ('am' if t.hour < 12 else 'pm'); self.sun_t.set_text(f'Warm colours from {f(b)} to {f(a)}' + ('' if cfg['weather'] else '. Choose a city on the weather card for the real times.')); [self.set_switch(w, cfg[k]) for w, k in ((self.sun_sw, 'sun'), (self.look_sw, 'look'), (self.lyr_sw, 'lyrics'))]
 
@@ -257,8 +264,33 @@ class Settings(Glass):
 
     # ---- about
     def p_about(self):
-        self.sure = 0; self.bl = label('Put it back', ell=False); self.bb = btn(self.bl, self.undo, 'pill'); k = btn(label('Show', ell=False), lambda: self.shell.keys.toggle(), 'pill')
-        return box(True, 10, label('This desktop', 'title'), self.row('Shortcuts', 'All keys on one card. Super + / opens it too.', k), self.row('System settings', 'Screen, sound, mouse, power', btn(label('Open', ell=False), lambda: spawn('xfce4-settings-manager'), 'pill')), self.row('My old desktop', 'Takes glassbar off and brings back the panel, shortcuts and look you had before it.', self.bb))
+        self.sure = 0; self.ut = text('', 'dim', 'small'); self.ul = label('Look now', ell=False); self.ub = btn(self.ul, self.update, 'pill'); fresh = self.switch(cfg['fresh'], lambda on: (cfg.update(fresh=on), save_cfg())); fresh.set_tooltip_text('Look once a day'); self.bl = label('Put it back', ell=False); self.bb = btn(self.bl, self.undo, 'pill'); k = btn(label('Show', ell=False), lambda: self.shell.keys.toggle(), 'pill')
+        return box(True, 10, label('This desktop', 'title'), self.row('Update', self.ut, fresh, self.ub), self.row('Backup', 'Settings, wallpapers, layouts, tasks, events and timetable in one file. It is private, keep it to yourself.', btn(label('Restore', ell=False), self.restore, 'pill'), btn(label('Save', ell=False), self.backup, 'pill')), self.row('Shortcuts', 'All keys on one card. Super + / opens it too.', k), self.row('System settings', 'Screen, sound, mouse, power', btn(label('Open', ell=False), lambda: spawn('xfce4-settings-manager'), 'pill')), self.row('My old desktop', 'Takes glassbar off and brings back the panel, shortcuts and look you had before it.', self.bb))
+    def about_state(self):
+        import update; n = self.shell.newer; self.ut.set_text(f'Version {update.here()}. ' + (f'Version {n} is ready.' if n else 'Looks at GitHub once a day.' if cfg['fresh'] else 'Looks only when you ask.')); self.ul.set_text('Update' if n else 'Look now')
+        c = self.ub.get_style_context(); (c.add_class if n else c.remove_class)('main')
+    def update(self):
+        import update
+        def seen(v): self.shell.newer = v if v and v > update.here() else None; self.about_state(); self.say('No internet, or GitHub does not answer.' if v is None else f'Version {v} is ready.' if self.shell.newer else 'You have the newest version.', 'err' if v is None else 'good')
+        if not self.shell.newer: return self.do('Looking at GitHub…', update.there, seen)
+        def done(v): self.say(f'Version {v} is in. Starting again…', 'good'); GLib.timeout_add(1200, lambda: update.restart() and False)
+        self.do('Loading the new version…', self.oops(update.fetch, update.Oops), done)
+    def oops(self, f, kind):
+        def g():
+            try: return f()
+            except kind as e: raise pics.Oops(str(e))
+        return g
+    def file(self, save, then):
+        d = self.dlg = Gtk.FileChooserNative.new('Save the backup' if save else 'Which backup?', self, Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN, 'Save' if save else 'Restore', 'Cancel')
+        if save: import datetime; d.set_do_overwrite_confirmation(True); d.set_current_name(f'glassbar-{datetime.date.today()}.glassbar')
+        else: f = Gtk.FileFilter(); f.set_name('Glassbar backups'); f.add_pattern('*.glassbar'); d.add_filter(f)
+        def got(_, r): n = d.get_filename(); d.destroy(); self.dlg = None; r == Gtk.ResponseType.ACCEPT and n and then(n)
+        d.connect('response', got); d.show()
+    def backup(self): import backup; self.file(True, lambda n: self.do('Packing…', self.oops(lambda: backup.save(n), backup.Oops), lambda k: self.say(f'Saved {k} files in {os.path.basename(n)}.', 'good')))
+    def restore(self):
+        import backup, update
+        def done(k): self.say('Restored. Starting again…', 'good'); GLib.timeout_add(1200, lambda: update.restart() and False)
+        self.file(False, lambda n: self.do('Unpacking…', self.oops(lambda: backup.back(n), backup.Oops), done))
     def undo(self):
         if not self.sure:
             self.sure = 1; self.bl.set_text('Really? Press again'); GLib.timeout_add_seconds(5, lambda: (setattr(self, 'sure', 0), self.bl.set_text('Put it back'), False)[-1]); return

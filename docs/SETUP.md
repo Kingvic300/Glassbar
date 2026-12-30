@@ -74,6 +74,8 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 | Super | Start |
 | Super+Space | Search, also a calculator |
 | Super+A | Quick settings |
+| Super+M | Memory: the heaviest apps, each with a close button |
+| Super+C | Timetable |
 | Super+V | Clipboard history |
 | Super+. | Emoji |
 | Super+N | Notifications |
@@ -103,13 +105,21 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 - **Notifications**: glassbar shows them after you log out and in once. Right-click a pop-up to silence its app. Place and seconds are under Extras. If glassbar does not run, the XFCE program shows them
 - Recording needs `ffmpeg`; PDF pages in quick look need `poppler-utils`
 
+## 9. Everyday help
+
+- **Bluetooth and Wi-Fi:** Super+A, then the small arrow on the tile. Click headphones to connect, their charge shows next to the name. A new Wi-Fi asks for its password right there.
+- **Search inside files:** Super+Space and a word from a PDF, document or note. The first list takes a few minutes in the background.
+- **Timetable:** Super+C. Type `MTH 201 Mon Wed 10-12 LT1` and press Enter. You get a word 20 minutes before, and the desktop clock counts down. Switch on Holidays to stop it.
+- **Memory:** Super+M, or click the System widget. You also get a warning before the PC gets slow.
+- **Battery:** a word at 20% and 10%, and saver mode until you plug in. If your laptop can stop charging early, the battery card has a switch for it.
+- **Phone:** Super+A, Phone. It guides you through linking with KDE Connect.
+- **Backup:** Glassbar Settings, This desktop. One file with settings, wallpapers, layouts, tasks, events and timetable. Keep it private.
+
 ## Update
 
-    cd Glassbar
-    git pull
-    ./install.sh
+Glassbar Settings, This desktop, **Update**. It looks at GitHub once a day and tells you when there is a new version. Your settings and pictures stay.
 
-Your settings and picture stay.
+By hand: `git pull` in the Glassbar folder, then `./install.sh`.
 
 ## Remove
 

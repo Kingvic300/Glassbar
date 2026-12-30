@@ -34,6 +34,13 @@ DEFAULT = {
     "quiet_until": None,
     "hush": [],
     "weather": None,
+    "care": True,
+    "mem_warn": True,
+    "saver_from": None,
+    "inside": True,
+    "fresh": True,
+    "looked": 0,
+    "phone_dir": None,
     "icons": "Flat-Remix-Blue-Dark",
     "logo": None,
     "dock": ["thunar", "firefox-esr", "firefox", "org.mozilla.firefox", "firefox_firefox", "google-chrome", "chromium", "brave-browser", "xfce4-terminal", "org.xfce.terminal", "qterminal", "code", "telegram-desktop", "org.telegram.desktop", "spotify", "vlc"],
@@ -200,9 +207,20 @@ def ago(ts):
     for n, u in ((86400, 'd'), (3600, 'h'), (60, 'min')):
         if s >= n: return f'{int(s//n)} {u} ago'
     return 'just now'
+def lean():
+    """The C library keeps freed memory for later. Few pools, big pieces go straight back to the system."""
+    try:
+        import ctypes; c = ctypes.CDLL('libc.so.6'); c.mallopt(-8, 2); c.mallopt(-3, 128 << 10); c.mallopt(-1, 256 << 10); return lambda: c.malloc_trim(0) and False
+    except (OSError, AttributeError): return lambda: False   # another C library
+trim = lean()
+SCREEN = []
 def screen_size():
-    d = Gdk.Display.get_default(); g = (d.get_primary_monitor() or d.get_monitor(0)).get_geometry()
-    return g.x, g.y, g.width, g.height
+    if not SCREEN:   # asked all the time, changes hardly ever
+        d = Gdk.Display.get_default(); g = (d.get_primary_monitor() or d.get_monitor(0)).get_geometry()
+        if not getattr(d, 'heard', 0): d.heard = 1; [Gdk.Screen.get_default().connect(s, lambda *_: SCREEN.clear()) for s in ('size-changed', 'monitors-changed')]
+        SCREEN[:] = g.x, g.y, g.width, g.height
+    return tuple(SCREEN)
+def pointer(): return Gdk.Display.get_default().get_default_seat().get_pointer().get_position()[1:]
 def rounded(cr, w, h, rad, top=True, bottom=True):
     cr.new_sub_path()
     t, b = rad if top else .01, rad if bottom else .01
@@ -240,7 +258,7 @@ class Scene:
         a = np.asarray(Image.fromarray(a).filter(ImageFilter.GaussianBlur(9 if soft else 6 - 4*c)), np.float32)[n:-n, n:-n]/255
         l = (a @ np.array([.3, .59, .11], np.float32))[..., None]; cap = (.07 + .57*c)*(.7 if soft else 1)
         a = np.clip(l + (a - l)*1.2, 0, 1)/np.sqrt(1 + (l/cap)**2)*(.5 + .22*c)   # a bit of black for the text, and see-through: dark places stay as they are, bright ones are dimmed just enough for white text
-        s = Image.fromarray((np.clip(a, 0, 1)*255 + np.random.default_rng(1).random(a.shape)*.99).clip(0, 255).astype(np.uint8))
+        s = Image.fromarray((np.clip(a, 0, 1)*255 + .5).astype(np.uint8))
         self.x, self.y, self.w, self.h = x, y, w, h; self.kx, self.ky = w/s.width, h/s.height
         self.pix = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(s.tobytes()), GdkPixbuf.Colorspace.RGB, False, 8, s.width, s.height, s.width*3)
     @classmethod
@@ -252,7 +270,6 @@ class Scene:
         if fold: t = Image.new('RGB', (w, h + fold)); t.paste(im, (0, 0)); t.paste(im.crop((0, h - fold, w, h)).transpose(Image.FLIP_TOP_BOTTOM), (0, h)); im = t
         return cls(im, x0, y0, soft)
 ACCENT = tuple(int(cfg['accent'][i:i+2], 16)/255 for i in (1, 3, 5))
-GRAIN = cairo.ImageSurface.create_for_data(bytearray(os.urandom(128*128)), cairo.FORMAT_A8, 128, 128, 128)
 
 class Glass(Gtk.Window):
     """Clear glass: what lies behind, a little blurred and dimmed, soft white light inside, a bright rim. A card and the strip it stands on share one frame, so light and rim run through both."""
@@ -285,7 +302,7 @@ class Glass(Gtk.Window):
             for t in (0, .25, .5, .75, 1): g.add_color_stop_rgba(t, *col, v*self.glow*(1 - t)**2)
             cr.set_source(g); cr.paint(); cr.restore()
         g = cairo.LinearGradient(0, oy, 0, oy + min(FH, 120)); g.add_color_stop_rgba(0, 1, 1, 1, .13); g.add_color_stop_rgba(.3, 1, 1, 1, .045); g.add_color_stop_rgba(1, 1, 1, 1, 0); cr.set_source(g); cr.paint()
-        cr.set_operator(cairo.OPERATOR_OVER); cr.set_source_rgba(1, 1, 1, .018); n = cairo.SurfacePattern(GRAIN); n.set_extend(cairo.EXTEND_REPEAT); cr.mask(n)
+        cr.set_operator(cairo.OPERATOR_OVER)
         for d, lw, v in ((3, 6, .035), (1.5, 1, .10)): shape(d, self.radius - d); cr.set_source_rgba(1, 1, 1, v); cr.set_line_width(lw); cr.stroke()   # light caught in the edge
         g = cairo.LinearGradient(ox, oy, ox + FW, oy + FH)
         for t, c in ((0, (1, 1, 1, .85)), (.22, (1, 1, 1, .34)), (.55, (1, 1, 1, .15)), (.82, (1, 1, 1, .26)), (1, (1, 1, 1, .62))): g.add_color_stop_rgba(t, *c)
@@ -432,10 +449,12 @@ class Start(Popup):
             return True
         more(); GLib.idle_add(more)
 
+OWN = (('Memory', 'utilities-system-monitor', 'memory', 'ram slow heavy apps'), ('Timetable', 'x-office-calendar', 'timetable', 'classes lectures school week'), ('Phone', 'phone', 'phone', 'android kde connect send files'), ('Quick settings', 'emblem-system', 'quick', 'wifi wi-fi bluetooth headphones volume brightness'), ('Battery', 'battery-good', 'battery', 'power charge'), ('Backgrounds', 'preferences-desktop-wallpaper', 'backgrounds', 'wallpaper picture'), ('Clipboard', 'edit-paste', 'clipboard', 'copied history'), ('Emoji', 'face-smile', 'emoji', 'smiley'),
+    ('Screenshot', 'camera-photo', 'shot', 'capture'), ('Record the screen', 'media-record', 'record', 'video capture'), ('Focus timer', 'alarm', 'focus', 'pomodoro'), ('Saved layouts', 'view-grid', 'layouts', 'windows'), ('All windows', 'view-app-grid', 'overview', 'overview workspaces'), ('Shortcuts', 'input-keyboard', 'keys', 'keyboard help'), ('Calendar', 'x-office-calendar', 'calendar', 'events date'), ('Glassbar settings', 'preferences-system', 'settings', 'look accent dock widgets update backup login lock'))
 class Search(Popup):
     W = 620
     def __init__(self, shell):
-        super().__init__(shell); self.files = []; self.indexed = 0; self.indexing = False; self.seed = ''
+        super().__init__(shell); self.wait = 0; self.at = None; self.coming = self.hasty = False; self.indexed = 0; self.indexing = False; self.seed = ''
         self.entry = Gtk.Entry(placeholder_text='Search apps, files, the web, or type a sum'); self.entry.connect('changed', lambda *_: self.fill())
         top = pad(box(False, 12), 9, 16, 9, 16); top.pack_start(sym('edit-find'), False, False, 0); top.pack_start(self.entry, True, True, 0)
         self.list = Gtk.ListBox(); self.list.connect('row-activated', lambda _, r: self.go(r))
@@ -457,22 +476,40 @@ class Search(Popup):
         if not self.indexing and time.time() - self.indexed > 600: self.indexing = True; bg(self.index, self.got)
     def after_show(self): self.entry.grab_focus_without_selecting(); self.entry.set_position(-1)
     def index(self):
-        skip = ['.*', 'node_modules', 'target', 'vendor', '__pycache__', 'venv', 'dist', 'build', 'snap']; ex = []
-        for s in skip: ex += ['-name', s, '-o']
-        try: out = subprocess.run(['nice', '-n', '15', 'find', HOME, '-mindepth', '1', '-maxdepth', '7', '(', *ex[:-1], ')', '-prune', '-o', '-print0'], capture_output=True, timeout=120).stdout
-        except (OSError, subprocess.TimeoutExpired): return []
-        return [(p.rsplit('/', 1)[1].lower(), p) for p in out.decode('utf8', 'replace').split('\0')[:200000] if p]
-    def got(self, r):
-        self.files = r; self.indexed = time.time(); self.indexing = False
-        if self.get_visible() and self.entry.get_text(): self.fill()
+        """In its own process, so what it needs is given back when it ends."""
+        subprocess.run([sys.executable, HERE + '/finder.py', '--index', *([] if cfg['inside'] else ['--no-text'])], stdout=subprocess.DEVNULL)
+    def got(self, _):
+        self.indexed = time.time(); self.indexing = False
+        if self.get_visible() and self.entry.get_text(): self.ask()
+    def ask(self):
+        """Files come from the disk a moment after the rest."""
+        if self.wait: GLib.source_remove(self.wait)
+        q = self.entry.get_text().strip(); self.wait = 0; self.coming = len(q) > 1
+        def go():
+            self.wait = 0; import finder; bg(lambda: finder.search(q), lambda r: self.files(q, r)); return False
+        if self.coming: self.wait = GLib.timeout_add(70, go)
+    def files(self, q, r):
+        if q != self.entry.get_text().strip() or not self.get_visible(): return
+        self.coming = False; old = self.list.get_selected_row(); moved = old and old.get_index() > 0; rows = self.list.get_children()
+        for w in [w for w in rows if w.sect.startswith(('Files', 'Inside'))]:
+            if w is old: moved = False
+            self.list.remove(w)
+        self.at = sum(w.sect != 'Web' for w in self.list.get_children()); names, found = r
+        def put(sect, p, d, sub): self.add_row(sect, app_img(Gio.ThemedIcon.new('folder') if d else Gio.content_type_get_icon(Gio.content_type_guess(p, None)[0]), 22), os.path.basename(p), sub, lambda: spawn('xdg-open', p), p)
+        for p, d in names: put('Files (still looking around)' if self.indexing and not self.indexed else 'Files', p, d, os.path.dirname(p).replace(HOME, '~', 1))
+        for p, t in found if cfg['inside'] else (): put('Inside files', p, False, t)
+        self.at = None; self.list.show_all(); self.list.invalidate_headers(); moved and old.get_parent() or self.list.select_row(self.list.get_row_at_index(0))
+        if self.hasty: self.hasty = False; self.go(self.list.get_selected_row())
     def add_row(self, sect, icon, text, sub, act, path=None):
         t = box(True, 0, label(text)); t.set_valign(Gtk.Align.CENTER)
         if sub: t.pack_start(label(sub, 'dim', 'small'), False, False, 0)
         b = box(False, 12); b.pack_start(icon, False, False, 0); b.pack_start(t, True, True, 0); b.pack_start(label('Enter', 'dim', 'small', 'hit'), False, False, 0)
-        r = Gtk.ListBoxRow(); r.add(b); r.sect, r.act, r.path = sect, act, path; self.list.add(r)
+        r = Gtk.ListBoxRow(); r.add(b); r.sect, r.act, r.path = sect, act, path
+        if self.at is None: self.list.add(r)
+        else: self.list.insert(r, self.at); self.at += 1
     def fill(self):
         for c in self.list.get_children(): c.destroy()
-        q = self.entry.get_text().strip(); ql = q.lower(); apps = []
+        q = self.entry.get_text().strip(); ql = q.lower(); apps = []; self.hasty = False; self.ask()
         for a in self.shell.apps.shown:
             n = a.get_display_name().lower(); kw = ' '.join(a.get_keywords() or []).lower()
             s = 0 if n.startswith(ql) else 1 if ' ' + ql in ' ' + n else 2 if ql in n else 3 if len(ql) > 2 and ql in kw else None
@@ -483,15 +520,12 @@ class Search(Popup):
             if ql in l['name'].lower() or ql in 'layout': self.add_row('Saved layouts', sym('view-grid', 20), l['name'], 'Opens ' + ', '.join(dict.fromkeys(a.get_display_name() for a in (self.shell.apps.by_id.get(v['app']) for v in l['wins']) if a)), lambda l=l: self.shell.layouts.open(l))
         if (v := calc(q)) is not None: self.add_row('Calculator', sym('accessories-calculator', 20), f'= {v}', 'Enter copies the answer', lambda: self.shell.clips.put(v))
         for a in hits: self.add_row('Apps', app_img(a.get_icon(), 22), a.get_display_name(), None, lambda a=a: launch(a))
-        if len(ql) > 1:
-            f = sorted((0 if n.startswith(ql) else 1, len(n), p) for n, p in self.files if ql in n)[:3]
-            for _, _, p in f:
-                ic = Gio.ThemedIcon.new('folder') if os.path.isdir(p) else Gio.content_type_get_icon(Gio.content_type_guess(p, None)[0])
-                self.add_row('Files' if not self.indexing else 'Files (index still building)', app_img(ic, 22), os.path.basename(p), os.path.dirname(p).replace(HOME, '~', 1), lambda p=p: spawn('xdg-open', p), p)
+        for n, ic, act, more in [x for x in OWN if len(ql) > 1 and any(w.startswith(ql) for w in (x[0].lower(), *x[0].lower().split(), *x[3].split()))][:2]: self.add_row('Glassbar', sym(ic, 20), n, None, lambda act=act: GLib.timeout_add(120, lambda: self.shell.activate_action(act) and False))
         if q: self.add_row('Web', sym('edit-find', 18), f'Search the web for “{q}”', 'Google', lambda: spawn('xdg-open', 'https://www.google.com/search?q=' + urllib.parse.quote_plus(q)))
         self.list.show_all(); self.list.select_row(self.list.get_row_at_index(0))
     def go(self, r, reveal=False):
         if not r: return
+        if self.coming and r.sect == 'Web' and not self.hasty: self.hasty = True; return   # Enter was faster than the files
         self.close_()
         if reveal and r.path: spawn('xdg-open', os.path.dirname(r.path))
         else: r.act()
@@ -529,10 +563,10 @@ class Quick(Card):
         super().__init__(shell); self.busy = True; self.clicked = self.acting = 0; self.d = None; self.nets = False; self.art_url = None; self.tick = 0; self.mp = None
         b = pad(box(True, 8), 10, 10, 10, 10); b.set_size_request(self.W, -1)
         self.wifi = self.tile('network-wireless-signal-excellent', 'Wi-Fi', lambda: self.d and self.t_wifi(), self.t_nets)
-        self.bt = self.tile('bluetooth-active', 'Bluetooth', lambda: self.d and self.t_bt(), lambda: self.out('blueman-manager'))
+        self.bt = self.tile('bluetooth-active', 'Bluetooth', lambda: self.d and self.t_bt(), self.t_blue)
         self.eth = self.tile('network-wired', 'Ethernet', None, lambda: self.out('nm-connection-editor'))
         two = box(False, 8); two.set_homogeneous(True); two.pack_start(self.wifi['w'], True, True, 0); two.pack_start(self.bt['w'], True, True, 0)
-        self.netbox = cls(box(True, 0), 'card'); b.pack_start(two, False, False, 0); b.pack_start(self.netbox, False, False, 0); b.pack_start(self.eth['w'], False, False, 0)
+        self.netbox = cls(box(True, 0), 'card'); self.asking = None; import near; self.near = near; self.blue = near.Blue(self); b.pack_start(two, False, False, 0); b.pack_start(self.netbox, False, False, 0); b.pack_start(self.blue, False, False, 0); self.cell = self.tile('phone', 'Phone', lambda: shell.toggle_from(shell.phone), lambda: shell.toggle_from(shell.phone)); self.cells = []; two = box(False, 8); two.set_homogeneous(True); two.pack_start(self.eth['w'], True, True, 0); two.pack_start(self.cell['w'], True, True, 0); b.pack_start(two, False, False, 0)
         # media
         self.art = Gtk.Image(); self.m_app, self.m_title, self.m_by, self.m_time = label('', 'dim', 'small', chars=1), label('', 'h', chars=1), label('', 'dim', 'small', chars=1), label('', 'dim', 'small', ell=False)
         self.play = sym('media-playback-start'); self.prog = Gtk.ProgressBar()
@@ -572,27 +606,30 @@ class Quick(Card):
         def done(_): self.acting -= 1; self.clicked = time.monotonic(); self.poll()
         bg(work, done)
     def on(self, w, v): c = w.get_style_context(); (c.add_class if v else c.remove_class)('on')
-    def refresh(self): self.nets = self.outs = self.apps_on = False; self.poll(); GLib.timeout_add(1000, self.loop)
+    def refresh(self): self.nets = self.outs = self.apps_on = False; self.asking = None; self.blue.open and self.blue.shut(); self.poll(); GLib.timeout_add(1000, self.loop)
+    def close_(self): super().close_(); self.blue.open and self.blue.shut()
     def loop(self):
-        if self.get_visible(): self.poll(); self.apps_on and bg(self.streams, self.show_apps)
+        if self.get_visible(): self.poll(); self.blue.open and self.blue.read(); self.apps_on and bg(self.streams, self.show_apps)
         return self.get_visible()
-    def after_show(self): super().after_show(); self.netbox.set_visible(self.nets); self.outbox.set_visible(self.outs); self.appbox.set_visible(self.apps_on); self.media.set_visible(bool(self.mp))
+    def after_show(self): super().after_show(); self.netbox.set_visible(self.nets); self.blue.set_visible(self.blue.open); self.outbox.set_visible(self.outs); self.appbox.set_visible(self.apps_on); self.media.set_visible(bool(self.mp))
     def poll(self):
         """Read the state and show it. What was read before the last click is old news and would flip the button back."""
         t = time.monotonic(); bg(self.read, lambda d: t >= self.clicked and not self.acting and self.show_state(d))
     def read(self):
         """The state of everything on the card. All questions go out at the same time, so it takes as long as the slowest and not as long as all together."""
         from concurrent.futures import ThreadPoolExecutor
-        ask = dict(dev=('nmcli', '-t', '-f', 'TYPE,STATE,CONNECTION', 'device'), radio=('nmcli', 'radio', 'wifi'), bt=('bluetoothctl', 'show'), btdev=('bluetoothctl', 'devices', 'Connected'), vol=('pactl', 'get-sink-volume', '@DEFAULT_SINK@'), mute=('pactl', 'get-sink-mute', '@DEFAULT_SINK@'),
+        ask = dict(dev=('nmcli', '-t', '-f', 'TYPE,STATE,CONNECTION', 'device'), radio=('nmcli', 'radio', 'wifi'), vol=('pactl', 'get-sink-volume', '@DEFAULT_SINK@'), mute=('pactl', 'get-sink-mute', '@DEFAULT_SINK@'),
             mic=('pactl', 'get-source-mute', '@DEFAULT_SOURCE@'), sink=('pactl', 'get-default-sink'), sinks=('pactl', 'list', 'sinks'), dnd=('xfconf-query', '-c', 'xfce4-notifyd', '-p', '/do-not-disturb'), awake=('xfconf-query', '-c', 'xfce4-power-manager', '-p', '/xfce4-power-manager/presentation-mode'))
-        with ThreadPoolExecutor(8) as ex: f = {k: ex.submit(sh, *c) for k, c in ask.items()}; perf, media = ex.submit(profile), ex.submit(self.read_media); o = {k: v.result() for k, v in f.items()}
+        with ThreadPoolExecutor(8) as ex: f = {k: ex.submit(sh, *c) for k, c in ask.items()}; perf, media, blue = ex.submit(profile), ex.submit(self.read_media), ex.submit(self.near.devices); o = {k: v.result() for k, v in f.items()}
         self.tick += 1; d = {'bri': None}; dev = [l.split(':') for l in o['dev'].splitlines()]; d['radio'] = o['radio'].strip() == 'enabled'
         d['wifi'] = next((x[2] for x in dev if x[0] == 'wifi' and x[1] == 'connected'), None); d['eth'] = any(x[0] == 'ethernet' and x[1] == 'connected' for x in dev)
-        d['bt'] = 'Powered: yes' in o['bt']; d['btdev'] = re.findall(r'^Device \S+ (.+)$', o['btdev'], re.M) if d['bt'] else []
+        blue = blue.result(); d['bt'] = blue['on']; d['btdev'] = [self.near.said(x) for x in blue['devs'] if x['on']]
         v = re.search(r'(\d+)%', o['vol']); d['vol'] = int(v[1]) if v else 0; d['mute'] = 'yes' in o['mute']; d['mic'] = 'no' in o['mic']; name = o['sink'].strip(); blk = o['sinks'].split('Name: ' + name, 1)[-1].split('\nSink #')[0]
         d['sink'] = (re.search(r'Description: (.+)', blk) or [0, name])[1]; d['max'] = 150 if 'Active Port: analog-output-speaker' in blk else 100
         if self.bl: d['bri'] = round(100*int(open(self.bl + '/brightness').read())/int(open(self.bl + '/max_brightness').read()))
-        d['perf'] = perf.result() == 'performance'; d['dnd'] = 'true' in o['dnd']; d['awake'] = 'true' in o['awake']; d['media'] = media.result(); return d
+        d['perf'] = perf.result() == 'performance'; d['dnd'] = 'true' in o['dnd']; d['awake'] = 'true' in o['awake']; d['media'] = media.result()
+        if self.tick % 4 == 1: self.cells = sys.modules['phone'].phones()
+        d['phone'] = self.cells; return d
     def call(self, name, path, iface, meth, args=None): return Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(name, path, iface, meth, args, None, Gio.DBusCallFlags.NONE, 700, None).unpack()
     def read_media(self):
         try:
@@ -620,7 +657,7 @@ class Quick(Card):
             data = urllib.request.urlopen(url, timeout=5).read(8 << 20); l = GdkPixbuf.PixbufLoader(); l.write(data); l.close(); return l.get_pixbuf().scale_simple(44, 44, GdkPixbuf.InterpType.BILINEAR)
         except (OSError, GLib.Error, ValueError): return None
     def show_state(self, d):
-        self.shell.status.feed(d); self.busy = True; self.d = d; had = bool(self.mp)
+        self.shell.status.feed(d); P = sys.modules['phone']; t, on = P.line(d['phone']); self.cell['s'].set_text(t); self.on(self.cell['r'], on); self.busy = True; self.d = d; had = bool(self.mp)
         self.on(self.wifi['r'], d['radio']); self.wifi['s'].set_text(d['wifi'] or ('Not connected' if d['radio'] else 'Off')); self.on(self.bt['r'], d['bt']); self.bt['s'].set_text(', '.join(d['btdev']) or ('On' if d['bt'] else 'Off'))
         self.bt['i'].set_from_icon_name(('bluetooth-active' if d['bt'] else 'bluetooth-disabled') + '-symbolic', Gtk.IconSize.MENU); self.on(self.eth['r'], d['eth']); self.eth['s'].set_text('Connected' if d['eth'] else 'Not connected')
         if not self.vol.get_state_flags() & Gtk.StateFlags.ACTIVE and time.time() - getattr(self, 'moved', 0) > 1.2:
@@ -638,11 +675,15 @@ class Quick(Card):
     def fit(self): self.resize(360, 1)   # shrink to the content, pin() keeps it on the strip
     def t_wifi(self): self.do(('nmcli', 'radio', 'wifi', 'off' if self.d['radio'] else 'on'))
     def t_bt(self): self.do(('rfkill', 'unblock', 'bluetooth'), ('bluetoothctl', 'power', 'on')) if not self.d['bt'] else self.do(('bluetoothctl', 'power', 'off'))
+    def t_blue(self):
+        if self.nets: self.t_nets()
+        self.blue.toggle()
     def t_nets(self):
-        self.nets = not self.nets
+        self.nets = not self.nets; self.asking = None
         for c in self.netbox.get_children(): c.destroy()
-        if self.nets: self.netbox.pack_start(label('Looking for networks…', 'dim'), False, False, 0); bg(lambda: (sh('nmcli', '-t', '-f', 'IN-USE,SIGNAL,SECURITY,SSID', 'device', 'wifi', 'list'), sh('nmcli', '-t', '-f', 'NAME', 'connection', 'show').splitlines()), self.got_nets)
+        if self.nets: self.blue.open and self.blue.toggle(); self.netbox.pack_start(label('Looking for networks…', 'dim'), False, False, 0); self.look_nets()
         self.netbox.show_all(); self.netbox.set_visible(self.nets); self.fit()
+    def look_nets(self): bg(lambda: (sh('nmcli', '-t', '-f', 'IN-USE,SIGNAL,SECURITY,SSID', 'device', 'wifi', 'list'), sh('nmcli', '-t', '-f', 'NAME', 'connection', 'show').splitlines()), self.got_nets)
     # one slider per app that makes sound
     def streams(self):
         """{name: dict(ids, vol, mute, icon)}. An app with several sounds, like a browser with two tabs, is one line."""
@@ -692,7 +733,7 @@ class Quick(Card):
             self.outbox.show_all(); self.fit()
         bg(lambda: (sh('pactl', 'get-default-sink'), sh('pactl', 'list', 'sinks')), got)
     def got_nets(self, r):
-        if not self.nets: return
+        if not self.nets or self.asking: return   # somebody types a password
         for c in self.netbox.get_children(): c.destroy()
         seen = {}
         for l in r[0].splitlines():
@@ -701,10 +742,21 @@ class Quick(Card):
         for ssid, (use, sig, sec) in sorted(seen.items(), key=lambda x: (-x[1][0], -x[1][1]))[:6]:
             lv = 'excellent' if sig > 75 else 'good' if sig > 50 else 'ok' if sig > 25 else 'weak'; row = box(False, 10); row.pack_start(sym('network-wireless-signal-' + lv, 14), False, False, 0); row.pack_start(label(ssid, chars=1), True, True, 0)
             row.pack_start(label('Connected' if use else 'Saved' if ssid in r[1] else 'Secured' if sec else 'Open', 'dim', 'small'), False, False, 0)
-            def join(s=ssid, use=use): use or self.do(('nmcli', 'connection', 'up', 'id', s) if s in r[1] else ('nmcli', 'device', 'wifi', 'connect', s))
-            self.netbox.pack_start(btn(row, join), False, False, 0)
+            say = row.get_children()[-1]; b = btn(row, None); self.netbox.pack_start(b, False, False, 0)
+            def join(_, s=ssid, use=use, sec=sec, say=say, b=b):
+                if use: return
+                if sec and s not in r[1]: return self.out('nm-connection-editor') if '802.1X' in sec else self.ask_word(s, b)
+                say.set_text('Connecting…'); c = ('nmcli', 'connection', 'up', 'id', s) if s in r[1] else ('nmcli', 'device', 'wifi', 'connect', s)
+                def done(ok): self.poll(); self.look_nets() if ok else say.set_text('Could not connect')
+                bg(lambda: subprocess.run(c, capture_output=True).returncode == 0, done)
+            b.connect('clicked', join)
         if not seen: self.netbox.pack_start(label('No networks found', 'dim'), False, False, 0)
         self.netbox.show_all(); self.fit()
+    def ask_word(self, ssid, b):
+        if self.asking: old = self.asking.ssid; self.asking.destroy(); self.asking = None; self.fit()
+        else: old = None
+        if old == ssid: return
+        a = self.asking = self.near.Ask(self, ssid); self.netbox.pack_start(a, False, False, 0); self.netbox.reorder_child(a, self.netbox.get_children().index(b) + 1); a.show_all(); self.fit(); a.e.grab_focus()
     def later(self, key, fn):   # one call per 60 ms while dragging
         self.moved = time.time(); p = self.__dict__.setdefault('pend', {}); first = key not in p; p[key] = fn
         if first: GLib.timeout_add(60, lambda: (bg(p.pop(key)), False)[1])
@@ -727,7 +779,7 @@ class Quick(Card):
     def xf(self, ch, p, v): self.do(('xfconf-query', '-c', ch, '-p', p, '-n', '-t', 'bool', '-s', 'true' if v else 'false'))
     def t_dnd(self): cfg['quiet_until'] = None; self.said('dnd', not self.d['dnd'], 'Do not disturb'); self.xf('xfce4-notifyd', '/do-not-disturb', not self.d['dnd'])
     def t_awake(self): self.said('awake', not self.d['awake'], 'Keep awake'); self.xf('xfce4-power-manager', '/xfce4-power-manager/presentation-mode', not self.d['awake'])
-    def t_perf(self): self.said('perf', not self.d['perf'], 'Performance mode'); self.do(('powerprofilesctl', 'set', 'balanced' if self.d['perf'] else 'performance'))
+    def t_perf(self): cfg['saver_from'] = None; self.said('perf', not self.d['perf'], 'Performance mode'); self.do(('powerprofilesctl', 'set', 'balanced' if self.d['perf'] else 'performance'))
     def t_air(self): off = self.d['radio'] or self.d['bt']; self.said('air', off, 'Airplane mode'); self.do(('nmcli', 'radio', 'wifi', 'off' if off else 'on'), ('bluetoothctl', 'power', 'off' if off else 'on'))
 
 def day_dot(w, cr, now):
@@ -746,7 +798,9 @@ class Calendar(Card):
         ev.connect('scroll-event', lambda _, e: self.jump({Gdk.ScrollDirection.UP: -1, Gdk.ScrollDirection.DOWN: 1}.get(e.direction)) or True)
         self.title = label('', 'h'); self.rows = box(True, 2); self.sc = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True); self.sc.set_max_content_height(118); self.sc.add(self.rows)
         self.entry = Gtk.Entry(placeholder_text='Add an event, like Lunch 13:00'); self.entry.connect('activate', self.write); f = cls(box(False, 6), 'field', 'slim'); f.pack_start(self.entry, True, True, 0); p = btn(sym('list-add', 14), lambda: self.write(None), 'plus', tip='Add'); p.set_valign(Gtk.Align.CENTER); f.pack_start(p, False, False, 0)
-        self.slot = box(False, 0); self.add(box(True, 0, pad(top, 8, 10, 8, 10), cls(Gtk.Box(), 'line'), pad(box(True, 6, nav, ev), 10, 14, 8, 14), cls(Gtk.Box(), 'line'), pad(box(True, 7, self.title, self.sc, f), 11, 14, 10, 14), pad(self.slot, 0, 14, 12, 14)))
+        self.slot = box(False, 0); self.add(box(True, 0, pad(top, 8, 10, 8, 10), cls(Gtk.Box(), 'line'), pad(box(True, 6, nav, ev), 10, 14, 8, 14), cls(Gtk.Box(), 'line'), pad(box(True, 7, self.head(), self.sc, f), 11, 14, 10, 14), pad(self.slot, 0, 14, 12, 14)))
+    def head(self):
+        r = box(False, 6); r.pack_start(self.title, True, True, 0); b = btn(label('Timetable', 'small', ell=False), lambda: self.shell.table.toggle(), 'pill', 'wipe', tip='Your classes, week by week'); b.set_valign(Gtk.Align.CENTER); r.pack_start(b, False, False, 0); return r
     def join(self, agenda):
         """The agenda starts after the cards."""
         self.agenda = agenda; self.row = sys.modules['agenda'].FocusRow(agenda.focus); self.slot.pack_start(self.row, True, True, 0); agenda.hear.append(lambda: self.get_visible() and (self.jump(None), self.show_day()))
@@ -761,12 +815,14 @@ class Calendar(Card):
         self.jump(None); self.show_day()
     def show_day(self):
         for c in self.rows.get_children(): c.destroy()
-        d = self.day; n = (d - datetime.date.today()).days; self.title.set_text({0: 'Today', 1: 'Tomorrow', -1: 'Yesterday'}.get(n, d.strftime('%A')) + d.strftime(', %-d %B') + (f' {d.year}' if d.year != datetime.date.today().year else '')); l = self.agenda.on(d); A = sys.modules['agenda']
+        d = self.day; n = (d - datetime.date.today()).days; self.title.set_text({0: 'Today', 1: 'Tomorrow', -1: 'Yesterday'}.get(n, d.strftime('%A')) + d.strftime(', %-d %B') + (f' {d.year}' if d.year != datetime.date.today().year else '')); l = self.agenda.on(d); A = sys.modules['agenda']; day = self.shell.table.on(d)
+        for e in day:
+            t = label(sys.modules['classes'].words(e['start']), 'dim', 'small', ell=False); t.set_size_request(56, -1); c = box(False, 6, t); c.pack_start(label(e['name'] + (' · ' + e['room'] if e['room'] else ''), chars=1), True, True, 0); r = cls(box(False, 4), 'task'); r.pack_start(btn(c, lambda: self.shell.table.toggle(), 'bare', tip='Open the timetable'), True, True, 0); self.rows.pack_start(r, False, False, 0)
         for e in l:
             t = label(A.clock(self.agenda.begin(e, d)) if e.get('time') else 'All day', 'dim', 'small', ell=False); t.set_size_request(56, -1); c = box(False, 6, t); c.pack_start(label(e['text'], chars=1), True, True, 0); b = btn(c, None, 'bare', tip=e['text'] + '\nClick: reminder and repeat')
             if e.get('every'): i = sym('view-refresh', 12); i.set_opacity(.7); c.pack_end(i, False, False, 4)
             b.connect('button-release-event', lambda _, v, e=e: self.agenda.options(e, self, v) or True); x = btn(sym('window-close', 13), lambda e=e: GLib.idle_add(lambda: self.agenda.drop(e) and False), 'gone', tip='Remove'); x.set_valign(Gtk.Align.CENTER); r = cls(box(False, 4), 'task'); r.pack_start(b, True, True, 0); r.pack_start(x, False, False, 0); self.rows.pack_start(r, False, False, 0)
-        if not l: self.rows.pack_start(pad(label('Nothing planned', 'dim', 'small'), 0, 0, 2, 0), False, False, 0)
+        if not l and not day: self.rows.pack_start(pad(label('Nothing planned', 'dim', 'small'), 0, 0, 2, 0), False, False, 0)
         self.rows.show_all()
     def refresh(self):
         self.month = None; self.day = datetime.date.today(); self.entry.set_text(''); self.tick(); self.jump(0); self.show_focus()
@@ -812,8 +868,9 @@ class Battery(Card):
         for k in ('Battery health', 'Power use', 'Charge cycles'):
             v = self.info[k] = label('', x=1, ell=False); l = box(False, 8); l.pack_start(label(k, 'dim'), True, True, 0); l.pack_start(v, False, False, 0); g.pack_start(l, False, False, 0)
         b.pack_start(cls(g, 'card'), False, False, 0)
+        import care; self.lim = care.limit_row(shell); b.pack_start(self.lim, False, False, 0)
         b.pack_start(btn(label('Power settings', x=.5), lambda: (self.close_(), spawn('xfce4-power-manager-settings')), 'pill'), False, False, 0); self.add(b)
-    def refresh(self): self.read(); self.modes(); GLib.timeout_add(2000, lambda: self.get_visible() and (self.read() or True))
+    def refresh(self): self.read(); self.modes(); self.lim.read(); GLib.timeout_add(2000, lambda: self.get_visible() and (self.read() or True))
     def num(self, *names):
         for n in names:
             try:
@@ -836,7 +893,7 @@ class Battery(Card):
             for k, b in self.mode.items(): b.set_sensitive(k in o[1]); c = b.get_style_context(); (c.add_class if k == o[0].strip() else c.remove_class)('on')
         bg(lambda: (profile(), self.offer), show) if getattr(self, 'offer', '') else bg(self.offers, show)
     def offers(self): self.offer = sh('powerprofilesctl', 'list'); return profile(), self.offer   # which there are does not change
-    def pick(self, k): bg(lambda: sh('powerprofilesctl', 'set', k), lambda _: self.modes())
+    def pick(self, k): cfg['saver_from'] = None; save_cfg(); bg(lambda: sh('powerprofilesctl', 'set', k), lambda _: self.modes())   # chosen by hand, so nothing puts it back
 
 class Level(Glass):
     """Short level bar above the dock when volume or brightness changes."""
@@ -868,7 +925,7 @@ class Switcher(Glass):
         super().__init__(Gdk.WindowTypeHint.NOTIFICATION); self.shell = shell; self.set_accept_focus(False); self.on = self.grabbed = False; self.cells = []; self.shots = {}; self.sel = 0
         self.row = box(False, 0); self.add(pad(self.row, 16, 16, 10, 16)); self.connect('key-press-event', self.key); self.connect('size-allocate', lambda *_: self.spot())
         s = shell.scr; self.recent = [w.get_xid() for w in sorted(reversed(s.get_windows_stacked()), key=lambda w: (w.is_minimized(), w is not s.get_active_window()))]
-        GLib.timeout_add(1000, self.fresh); s.connect('active-window-changed', self.focus); s.connect('window-closed', self.gone)
+        GLib.timeout_add_seconds(5, self.fresh); s.connect('active-window-changed', self.focus); s.connect('window-closed', self.gone)
     def spot(self): X, Y, W, H = screen_size(); a = self.get_allocation(); self.move(X + (W - a.width)//2, Y + (H - a.height)//2)
     def focus(self, s, _):
         w = s.get_active_window()
@@ -1132,8 +1189,8 @@ class Bar(Glass):
         X, Y, W, H = screen_size(); _, n = self.get_preferred_size(); return self.xpos(X, W, n.width), Y + H - n.height - 8, n.width, n.height, Y + H
     def lay(self):
         x, y, w, h, b = self.rect(); self.move(x, y + int(self.off*(h + 10)))
-    def hovered(self):
-        x, y, w, h, b = self.rect(); _, px, py = Gdk.Display.get_default().get_default_seat().get_pointer().get_position(); return self.shown and x - 4 <= px <= x + w + 4 and y - 4 <= py <= b
+    def hovered(self, at=None):
+        x, y, w, h, b = self.rect(); px, py = at or pointer(); return self.shown and x - 4 <= px <= x + w + 4 and y - 4 <= py <= b
     def set_shown(self, on):
         if on == self.shown: return
         self.shown = on
@@ -1190,10 +1247,13 @@ class Status(Bar):
         b = pad(box(False, 3), 4, 8, 4, 8); sep = lambda: pad(cls(Gtk.Box(), 'line'), 9, 5, 9, 5)
         for w in (self.bell, now, sep(), self.bat, self.vol, self.net, self.vpn, sep(), self.up): b.pack_end(w, False, False, 0)
         b.set_size_request(self.W - 16, self.H - 8); self.add(b); self.tick(); self.slow(); GLib.timeout_add(1000, self.tick); GLib.timeout_add(5000, self.slow)
+        def plug(*_): self.turn = -1; GLib.timeout_add(400, lambda: self.slow() and False)   # the cable in or out shows at once
+        try: self.sys = Gio.bus_get_sync(Gio.BusType.SYSTEM); self.sys.signal_subscribe('org.freedesktop.UPower', 'org.freedesktop.DBus.Properties', 'PropertiesChanged', '/org/freedesktop/UPower', None, 0, plug)
+        except GLib.Error: pass
         threading.Thread(target=self.listen, daemon=True).start()
     def xpos(self, X, W, w): return X + W - w - 8
     def frame(self, W, H):   # under an open card this is its lower end
-        c = None if self.top else next((p for p in (self.shell.quick, self.shell.cal, self.shell.power, self.shell.notes) if p.get_visible()), None); h = c.get_allocated_height() if c else 0; return 0, -h, W, H + h
+        c = None if self.top else next((p for p in self.shell.cards if p.get_visible()), None); h = c.get_allocated_height() if c else 0; return 0, -h, W, H + h
     def wheel(self, _, e):
         d = {Gdk.ScrollDirection.UP: 'up', Gdk.ScrollDirection.DOWN: 'down'}.get(e.direction); k = HOME + '/.local/bin/volume-key'
         if d: spawn(k, d) if os.path.exists(k) else spawn('pactl', 'set-sink-volume', '@DEFAULT_SINK@', '+5%' if d == 'up' else '-5%')
@@ -1224,10 +1284,13 @@ class Status(Bar):
         else: self.icon(self.net, 'network-wireless-offline', 'Not connected')
         if self.vpn.lit != bool(vpn): self.vpn.lit = bool(vpn); self.vpn.face.queue_draw()
         self.vpn.set_tooltip_text('VPN on: ' + ', '.join(vpn) if vpn else 'VPN off')
+        self.turn = getattr(self, 'turn', -1) + 1
+        if self.turn % 3: return True   # the battery takes its time to answer
         P = '/sys/class/power_supply'; bat = next((d for d in sorted(os.listdir(P)) if d.startswith('BAT')), None) if os.path.isdir(P) else None; self.bat.set_no_show_all(not bat); self.bat.set_visible(bool(bat))
         if bat:
             pc = int(rd(f'{P}/{bat}/capacity') or 0); st = rd(f'{P}/{bat}/status'); at = (pc, st == 'Charging'); self.bat.set_tooltip_text(f'Battery {pc}%, {st.lower()}')
             if at != self.charge: self.charge = at; self.cell.queue_draw()
+            care = getattr(self.shell, 'care', None); care and care.power(pc, st)
         return True
     def listen(self):
         """Volume changes arrive as events, so nothing polls."""
@@ -1261,12 +1324,18 @@ class Status(Bar):
     def draw_dot(self, w, cr):
         if self.news: cr.set_source_rgb(*(int(cfg['accent'][i:i+2], 16)/255 for i in (1, 3, 5))); cr.arc(w.get_allocated_width() - 8, 8, 3.5, 0, 6.2832); cr.fill()
         return False
-    def dot(self, n): self.news = n; self.bell.lit = bool(n); self.bell.queue_draw()
-    def quiet(self, on): self.muted = on; self.bell.off = on; self.bell.set_tooltip_text('Do not disturb is on' if on else 'Notifications'); self.bell.queue_draw()
+    def dot(self, n):
+        if n == self.news: return
+        self.news = n; self.bell.lit = bool(n); self.bell.queue_draw()
+    def quiet(self, on):
+        if on == self.muted: return
+        self.muted = on; self.bell.off = on; self.bell.set_tooltip_text('Do not disturb is on' if on else 'Notifications'); self.bell.queue_draw()
     def feed(self, d): self.volume(d['vol'], d['mute']); self.quiet(d['dnd'])
     def mark(self):
         """Join the strip to an open card, and light the button that owns it."""
-        q, c, p, n = (x.get_visible() for x in (self.shell.quick, self.shell.cal, self.shell.power, self.shell.notes)); self.top = not (q or c or p or n); self.back = self.shell.behind() if self.top else self.shell.column; self.queue_draw()
+        q, c, p, n, *_ = seen = [x.get_visible() for x in self.shell.cards]; self.top = not any(seen); self.back = self.shell.behind() if self.top else self.shell.column; at = (*seen, self.shell.tray.on, self.back)
+        if at == getattr(self, 'marked', None): return
+        self.marked = at; self.queue_draw()
         for b, on in ((self.vol, q), (self.net, q), (self.bell, n), (self.bat, p), (self.up, q or self.shell.tray.on)): x = b.get_style_context(); (x.add_class if on else x.remove_class)('on')
 
 class Left(Bar):
@@ -1335,7 +1404,8 @@ class DockItem(Gtk.Button):
         if self.app: return app_img(self.app.get_icon(), Lifted.PX)
         return Gtk.Image.new_from_pixbuf(self.wins[0].get_icon().scale_simple(Lifted.PX, Lifted.PX, GdkPixbuf.InterpType.BILINEAR))
     def update(self, wins, active):
-        self.wins, self.act = wins, active in wins if active else False
+        was = getattr(self, 'seen', None); self.wins, self.act = wins, active in wins if active else False; self.seen = (len(wins), self.act)
+        if self.img and was == self.seen: return
         if not self.img:
             if self.app: self.img = app_img(self.app.get_icon(), 30)
             else: self.img = Gtk.Image.new_from_pixbuf(wins[0].get_icon().scale_simple(30, 30, GdkPixbuf.InterpType.BILINEAR))
@@ -1439,10 +1509,10 @@ class Dock(Bar):
         self.row.show_all(); self.resize(1, 1); self.shell.peek.sync()
 
 class Shell(Gtk.Application):
-    def __init__(self): super().__init__(application_id='org.glassbar.Shell', flags=Gio.ApplicationFlags.HANDLES_OPEN); self.warming = None; self.cooled = False; self.menu = False; self.pending = 0; self.dock = None; self.column = self.strip = self.desk = self.settings = None
+    def __init__(self): super().__init__(application_id='org.glassbar.Shell', flags=Gio.ApplicationFlags.HANDLES_OPEN); self.warming = None; self.cooled = False; self.menu = False; self.newer = None; self.pending = 0; self.dock = None; self.column = self.strip = self.desk = self.settings = None
     def do_startup(self):
         Gtk.Application.do_startup(self)
-        for n, f in (('settings', lambda: self.dock and self.open_settings()), ('start', lambda: self.start.toggle()), ('search', lambda: self.search.toggle()), ('quick', lambda: self.quick.toggle()), ('calendar', lambda: self.cal.toggle()), ('battery', lambda: self.power.toggle()), ('clipboard', lambda: self.clips.toggle()), ('emoji', lambda: self.emoji.toggle()), ('notifications', lambda: self.toggle_from(self.notes)), ('keys', lambda: self.keys.toggle()), ('tiles', lambda: self.tiles.toggle()), ('tileall', lambda: self.tiler.all()), ('backgrounds', lambda: self.papers.toggle()), ('nextbackground', lambda: self.walls.step()), ('overview', lambda: self.over.toggle()), ('shot', lambda: self.shots.start()), ('record', lambda: self.shots.start(True)), ('focus', lambda: self.agenda.focus.toggle()), ('layouts', lambda: self.layouts.toggle()), ('left', lambda: self.tiler.side(0)), ('right', lambda: self.tiler.side(1)), *((f'app{i}', lambda i=i: self.dock.nth(i)) for i in range(1, 10)), ('next', lambda: self.switch.step(1)), ('previous', lambda: self.switch.step(-1)), ('window', lambda: self.switch.same_app()), ('quit', self.leave)):
+        for n, f in (('settings', lambda: self.dock and self.open_settings()), ('start', lambda: self.start.toggle()), ('search', lambda: self.search.toggle()), ('quick', lambda: self.quick.toggle()), ('calendar', lambda: self.cal.toggle()), ('battery', lambda: self.power.toggle()), ('clipboard', lambda: self.clips.toggle()), ('emoji', lambda: self.emoji.toggle()), ('notifications', lambda: self.toggle_from(self.notes)), ('keys', lambda: self.keys.toggle()), ('tiles', lambda: self.tiles.toggle()), ('tileall', lambda: self.tiler.all()), ('backgrounds', lambda: self.papers.toggle()), ('nextbackground', lambda: self.walls.step()), ('overview', lambda: self.over.toggle()), ('shot', lambda: self.shots.start()), ('record', lambda: self.shots.start(True)), ('focus', lambda: self.agenda.focus.toggle()), ('layouts', lambda: self.layouts.toggle()), ('memory', lambda: self.toggle_from(self.mem)), ('phone', lambda: self.toggle_from(self.phone)), ('timetable', lambda: self.table.toggle()), ('left', lambda: self.tiler.side(0)), ('right', lambda: self.tiler.side(1)), *((f'app{i}', lambda i=i: self.dock.nth(i)) for i in range(1, 10)), ('next', lambda: self.switch.step(1)), ('previous', lambda: self.switch.step(-1)), ('window', lambda: self.switch.same_app()), ('quit', self.leave)):
             a = Gio.SimpleAction.new(n, None); a.connect('activate', lambda *_, f=f: f()); self.add_action(a)
     def do_open(self, files, n, hint):
         """Space on a file in Thunar lands here."""
@@ -1457,10 +1527,12 @@ class Shell(Gtk.Application):
         return st == Gdk.GrabStatus.ALREADY_GRABBED
     def do_activate(self):
         if self.dock: return
+        try: calm()
+        except AttributeError as e: print('x errors:', e, file=sys.stderr)
         p = self.css = Gtk.CssProvider(); p.load_from_data(css()); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)   # above ~/.config/gtk-3.0/gtk.css
         Gtk.Settings.get_default().set_property('gtk-application-prefer-dark-theme', True)
         self.set_icons()
-        self.apps = Apps(); self.start, self.search, self.quick, self.cal, self.power = Start(self), Search(self), Quick(self), Calendar(self), Battery(self); import extras, tiles, walls, overview, shots, agenda, quicklook, ambient, layouts, notes; self.shots = shots.Shots(self); self.papers = walls.Papers(self); self.tiles, self.fill = tiles.Tiles(self), tiles.Fill(self); self.clips, self.emoji, self.notes, self.keys = extras.Clips(self), extras.Emoji(self), notes.Notes(self), extras.Keys(self); self.popups = (self.start, self.search, self.quick, self.cal, self.power, self.clips, self.emoji, self.notes, self.keys, self.tiles, self.fill, self.papers); self.peek = Peek(self); self.dock, self.left = Dock(self), Left(self); self.osd = Level(); self.tray = Tray(self); self.status = Status(self); self.status.connect('size-allocate', lambda *_: self.dock.lay()); self.status.watch_light(); self.quick.night_on and bg(lambda: [sh(*c) for c in self.quick.gamma()]); self.bars = [self.dock, self.left, self.status]
+        self.apps = Apps(); self.start, self.search, self.quick, self.cal, self.power = Start(self), Search(self), Quick(self), Calendar(self), Battery(self); import extras, tiles, walls, overview, shots, agenda, quicklook, ambient, layouts, notes, care, classes, phone; self.shots = shots.Shots(self); self.papers = walls.Papers(self); self.tiles, self.fill = tiles.Tiles(self), tiles.Fill(self); self.clips, self.emoji, self.notes, self.keys = extras.Clips(self), extras.Emoji(self), notes.Notes(self), extras.Keys(self); self.mem, self.phone, self.table = care.Memory(self), phone.Phone(self), classes.Table(self); self.cards = (self.quick, self.cal, self.power, self.notes, self.mem, self.phone); self.popups = (self.mem, self.phone, self.table, self.start, self.search, self.quick, self.cal, self.power, self.clips, self.emoji, self.notes, self.keys, self.tiles, self.fill, self.papers); self.peek = Peek(self); self.dock, self.left = Dock(self), Left(self); self.osd = Level(); self.tray = Tray(self); self.status = Status(self); self.status.connect('size-allocate', lambda *_: self.dock.lay()); self.status.watch_light(); self.quick.night_on and bg(lambda: [sh(*c) for c in self.quick.gamma()]); self.bars = [self.dock, self.left, self.status]
         for w in (*self.popups, *self.bars, self.peek): self.add_window(w)
         s = self.scr = Wnck.Screen.get_default(); s.force_update(); self.over = overview.Overview(self); self.look = quicklook.Look(self); self.dock.sync()
         [b.show_all() for b in self.bars]; self.tray.find()
@@ -1469,7 +1541,7 @@ class Shell(Gtk.Application):
         try: quicklook.hook(cfg['look'])
         except OSError as e: print('no quick look in Thunar:', e, file=sys.stderr)
         s.connect('window-opened', lambda _, w: (self.watch(w), self.changed())); [self.watch(w) for w in s.get_windows()]
-        self.agenda = agenda.Agenda(self); self.cal.join(self.agenda); import widgets; self.desk = widgets.Desk(self); self.follow(); self.walls = walls.Walls(self); GLib.timeout_add(2500, lambda: self.quick.poll() or self.warm())
+        self.care = care.Care(self); self.agenda = agenda.Agenda(self); self.cal.join(self.agenda); import widgets; self.desk = widgets.Desk(self); self.follow(); self.walls = walls.Walls(self); GLib.timeout_add(2500, lambda: self.quick.poll() or self.warm()); GLib.timeout_add_seconds(90, lambda: trim() or True)
         self.paper_file = Gio.File.new_for_path(GLib.get_user_config_dir() + '/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml').monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None); self.paper_wait = 0
         def moved(*_):
             if self.paper_wait: GLib.source_remove(self.paper_wait)
@@ -1479,7 +1551,7 @@ class Shell(Gtk.Application):
         self.apps.mon.connect_after('changed', lambda *_: self.dock.rebuild()); Gdk.Screen.get_default().connect('size-changed', lambda *_: [b.lay() for b in self.bars]); self.later_update(300)
     def warm(self):
         """Draw every card once, invisible and out of reach, while nobody waits. The first drawing loads all icons and would take a third of a second."""
-        todo = [p for p in self.popups if p not in (self.fill, self.papers, self.over, self.look)]
+        todo = [p for p in self.popups if p not in (self.fill, self.papers, self.over, self.look, self.mem, self.phone, self.table)]
         def one():
             while todo and todo[0].opened: todo.pop(0)   # they opened it themselves, so it is drawn already
             if self.cooled or not todo or self.menu or self.switch.on or any(q.get_visible() for q in self.popups): return False   # somebody is at work: leave it
@@ -1490,7 +1562,7 @@ class Shell(Gtk.Application):
         self.cooled = False; one(); return False
     def cool(self):
         """End the drawing of one card. It never stays on the screen."""
-        p, self.warming = self.warming, None
+        p, self.warming = self.warming, None; GLib.timeout_add(1500, trim)
         if p: p.hide(); p.input_shape_combine_region(None); p.set_accept_focus(True); p.set_opacity(1); self.later_update(60)
     def set_icons(self):
         if cfg['icons'] and any(os.path.isdir(d + '/' + cfg['icons']) for d in ('/usr/share/icons', HOME + '/.local/share/icons', HOME + '/.icons')): Gtk.Settings.get_default().set_property('gtk-icon-theme-name', cfg['icons'])
@@ -1522,7 +1594,7 @@ class Shell(Gtk.Application):
     def watch(self, w):
         for g in ('geometry-changed', 'state-changed', 'workspace-changed'): w.connect(g, lambda *_: self.later_update())
         w.connect('geometry-changed', self.tiler.moved)
-        for g in ('class-changed', 'icon-changed'): w.connect(g, lambda *_: self.changed())
+        for g in ('class-changed',): w.connect(g, lambda *_: self.changed())
     def changed(self):
         if not getattr(self, 'syncing', 0): self.syncing = GLib.timeout_add(40, self.do_sync)
     def do_sync(self): self.syncing = 0; self.dock.sync(); self.tray.find(); self.bars_update(); return False
@@ -1543,13 +1615,16 @@ class Shell(Gtk.Application):
         self.peek.close_()
         for p in self.popups: p.close_()
     def behind(self): return self.strip or (self.desk.wall if self.desk else None)   # windows under the bars, else the wallpaper
-    def at_edge(self, px):
-        X, Y, W, H = screen_size(); _, x, y = Gdk.Display.get_default().get_default_seat().get_pointer().get_position(); return X <= x < X + W and Y + H - px <= y < Y + H
+    def at_edge(self, px, at=None):
+        X, Y, W, H = screen_size(); x, y = at or pointer(); return X <= x < X + W and Y + H - px <= y < Y + H
     def edge(self):
         """Looks at the pointer while the bars are hidden. A strip window at the edge could be covered by other windows, this cannot."""
         if self.dock.shown: self.edging = 0; return False
-        if self.at_edge(3): self.bars_update(True)
-        return True
+        at = pointer(); X, Y, W, H = screen_size(); ms = 60 if at[1] > Y + H - 260 else 150   # often near the edge, seldom far from it or while the mouse rests
+        if at != self.rested[0]: self.rested = (at, time.monotonic())
+        elif time.monotonic() - self.rested[1] > 4: ms = 250
+        if self.at_edge(3, at): self.bars_update(True)
+        self.edging = 0 if self.dock.shown else GLib.timeout_add(ms, self.edge); return False
     def bars_update(self, reveal=False):
         """Hide the bars together when a window sits on top of them, show them on hover or on a free desktop."""
         if self.warming: return
@@ -1557,17 +1632,21 @@ class Shell(Gtk.Application):
         for w in self.scr.get_windows():
             if w.is_minimized() or w.is_skip_tasklist() or w.get_window_type() in (Wnck.WindowType.DOCK, Wnck.WindowType.DESKTOP) or (ws and not w.is_visible_on_workspace(ws)): continue
             x, y, wd, h = w.get_client_window_geometry(); cover |= any(x < rx + rw and x + wd > rx and y < ry + rh and y + h > ry for rx, ry, rw, rh, _ in rects)
-        self.status.mark(); hover = any(b.hovered() for b in self.bars) or self.at_edge(66 if self.dock.shown else 3); pop = self.tray.on or bool(self.peek.key) or any(p.get_visible() for p in self.popups); on = not cfg['autohide'] or not cover or self.menu or pop or hover or (reveal and not full)
+        at = pointer(); self.status.mark(); hover = any(b.hovered(at) for b in self.bars) or self.at_edge(66 if self.dock.shown else 3, at); pop = self.tray.on or bool(self.peek.key) or any(p.get_visible() for p in self.popups); on = not cfg['autohide'] or not cover or self.menu or pop or hover or (reveal and not full)
         if not on and self.dock.shown and self.menu_grab(): return self.later_update(400)
         if not cover: self.strip = None
         elif on and not self.dock.shown and self.dock.off == 1: X, Y, W, H = screen_size(); self.strip = Scene.grab(X, Y + H - 72, W, 72, soft=False)
         for b in self.bars:
             if b is not self.status and b.back is not self.behind(): b.back = self.behind(); b.queue_draw()
             b.set_shown(on)
-        if self.strip is not None or self.status.back is not self.behind(): self.status.mark()
-        if not on and not getattr(self, 'edging', 0): self.edging = GLib.timeout_add(70, self.edge)
+        self.status.mark()
+        if not on and not getattr(self, 'edging', 0): self.rested = (None, 0); self.edging = GLib.timeout_add(70, self.edge)
         if on and cover and not pop and (hover or reveal): self.later_update(400)   # keep checking until the pointer leaves
 
+def calm():
+    """X may tell us that a preview's picture is already gone, because its window closed first. That is fine, but GTK would end the program over it.
+    So one of GTK's own traps stays open for good. An XSetErrorHandler of ours is not enough: GTK puts its own back for a moment each time it opens a trap."""
+    Gdk.Display.get_default().error_trap_push()
 if __name__ == '__main__':
     import signal; signal.signal(signal.SIGINT, signal.SIG_DFL); GLib.set_prgname('glassbar'); app = Shell()
     if '--settings' in sys.argv:   # the entry in the app menu
