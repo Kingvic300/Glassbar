@@ -38,7 +38,12 @@ Super: Start. Super+Space: search. Super+A: quick settings. Super+M: memory. Sup
 
 ## Phone
 
-The phone card uses [KDE Connect](https://kdeconnect.kde.org), on the PC and on the phone. Glassbar offers to install it on the PC. Notifications of the phone then pop up like all others, and files go both ways.
+The phone card has two links. Use one or both.
+
+- **[KDE Connect](https://kdeconnect.kde.org), Android and iPhone, over Wi-Fi.** Glassbar offers to install it on the PC. Files, text, links and the clipboard go across, and you can ring the phone. If you allow it in the card's menu, the phone can lock, sleep, mute or play music on the PC. Android also gives battery, signal, notifications with replies, music control, its files and text messages.
+- **Bluetooth, iPhone only.** Notifications, calls to answer or decline, battery and music control. Nothing to install on the phone. The link comes back by itself when the phone is near.
+
+An iPhone pauses the KDE Connect app when you leave it, so files need the app open. The Bluetooth link does not need any app. Your notifications stay in memory and are never written to disk.
 
 ## Remove
 

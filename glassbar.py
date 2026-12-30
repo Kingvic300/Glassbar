@@ -41,6 +41,8 @@ DEFAULT = {
     "fresh": True,
     "looked": 0,
     "phone_dir": None,
+    "iphone": None,
+    "iphone_pop": True,
     "icons": "Flat-Remix-Blue-Dark",
     "logo": None,
     "dock": ["thunar", "firefox-esr", "firefox", "org.mozilla.firefox", "firefox_firefox", "google-chrome", "chromium", "brave-browser", "xfce4-terminal", "org.xfce.terminal", "qterminal", "code", "telegram-desktop", "org.telegram.desktop", "spotify", "vlc"],

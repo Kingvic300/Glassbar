@@ -112,7 +112,7 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 - **Timetable:** Super+C. Type `MTH 201 Mon Wed 10-12 LT1` and press Enter. You get a word 20 minutes before, and the desktop clock counts down. Switch on Holidays to stop it.
 - **Memory:** Super+M, or click the System widget. You also get a warning before the PC gets slow.
 - **Battery:** a word at 20% and 10%, and saver mode until you plug in. If your laptop can stop charging early, the battery card has a switch for it.
-- **Phone:** Super+A, Phone. It guides you through linking with KDE Connect.
+- **Phone:** Super+A, Phone. It guides you through linking with KDE Connect. For iPhone notifications, choose Set up in the same card, then on the iPhone open Settings, Bluetooth and tap the name of the PC. Compare the code, tap Pair and allow notifications.
 - **Backup:** Glassbar Settings, This desktop. One file with settings, wallpapers, layouts, tasks, events and timetable. Keep it private.
 
 ## Update
