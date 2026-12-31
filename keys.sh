@@ -1,8 +1,9 @@
 #!/bin/bash
-# Puts the shortcuts in. --new: only keys that nobody uses yet, for an update.
-K=xfce4-keyboard-shortcuts; NEW=$1
+# Puts the shortcuts in. --new: only keys that nobody uses yet, for an update. --list: only say them, cinnamon.py does the rest there.
+G=$(dirname "$(realpath "$0")"); K=xfce4-keyboard-shortcuts; NEW=$1
+if [[ ${XDG_CURRENT_DESKTOP^^} == *CINNAMON* ]] && [ "$NEW" != --list ]; then bash "$0" --list | python3 "$G/cinnamon.py" keys $NEW; exit; fi
 had(){ xfconf-query -c $K -p "$1" >/dev/null 2>&1; }
-run(){ [ -n "$NEW" ] && { had "/commands/custom/$1" || had "/xfwm4/custom/$1"; } && return; xfconf-query -c $K -p "/commands/custom/$1" -n -t string -s "gapplication action org.glassbar.Shell $2"; }
+run(){ [ "$NEW" = --list ] && { echo "$1 $2"; return; }; [ -n "$NEW" ] && { had "/commands/custom/$1" || had "/xfwm4/custom/$1"; } && return; xfconf-query -c $K -p "/commands/custom/$1" -n -t string -s "gapplication action org.glassbar.Shell $2"; }
 free(){ [ -n "$NEW" ] || xfconf-query -c $K -p "/xfwm4/custom/$1" -r 2>/dev/null; }   # the window manager had it
 [ -n "$NEW" ] || xfconf-query -c $K -p /commands/custom/Super_L -r 2>/dev/null
 # a Super tap arrives as Ctrl+Escape through xcape, binding Super_L too would fire twice

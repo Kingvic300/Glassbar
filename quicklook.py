@@ -1,10 +1,11 @@
-"""Quick look: Space on a file in Thunar shows it at once, without opening an app. Loaded by glassbar.py."""
+"""Quick look: Space on a file in Thunar, or a right-click in Nemo, shows it at once, without opening an app. Loaded by glassbar.py."""
 import io, os, re, shutil, subprocess, tarfile, time, zipfile
 from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib, Pango
 from PIL import Image, ImageOps
+import desk
 from __main__ import Popup, Scene, bg, box, btn, sym, label, pad, cls, app_img, rounded, screen_size
 
-ACT = 'glassbar-look'; THUNAR = GLib.get_user_config_dir() + '/Thunar'
+ACT = 'glassbar-look'; THUNAR = GLib.get_user_config_dir() + '/Thunar'; NEMO = GLib.get_user_data_dir() + f'/nemo/actions/{ACT}.nemo_action'
 def size(n):
     for u in ('bytes', 'KB', 'MB', 'GB'):
         if n < 1000 or u == 'GB': return f'{n:.0f} {u}' if u in ('bytes', 'KB') or n >= 100 else f'{n:.1f} {u}'
@@ -12,8 +13,14 @@ def size(n):
 def run(*a, t=8):
     try: return subprocess.run(a, capture_output=True, timeout=t, stdin=subprocess.DEVNULL).stdout
     except (OSError, subprocess.TimeoutExpired): return b''
+def nemo(on):
+    """An entry in Nemo's right-click menu. Space is taken there, and an action cannot have a key. Nemo sees it at once."""
+    if not on: return os.path.exists(NEMO) and os.remove(NEMO)
+    os.makedirs(os.path.dirname(NEMO), exist_ok=True)
+    with open(NEMO, 'w', encoding='utf8') as h: h.write('[Nemo Action]\nActive=true\nName=Quick look\nComment=Show the file without opening an app\nExec=gapplication launch org.glassbar.Shell %F\nIcon-Name=edit-find-symbolic\nSelection=notnone\nExtensions=any;\nQuote=double\n')
 def hook(on=True):
     """Space in Thunar. Its own actions and keys stay as they are. The key counts from the next start of Thunar, it reads that file only once."""
+    if desk.CINNAMON: return nemo(on)
     u, a = THUNAR + '/uca.xml', THUNAR + '/accels.scm'; os.makedirs(THUNAR, exist_ok=True); rd = lambda f: open(f, encoding='utf8').read() if os.path.exists(f) else ''
     def wr(f, s):
         with open(f + '.new', 'w', encoding='utf8') as h: h.write(s)

@@ -8,10 +8,10 @@ Open a terminal and run:
 
     echo $XDG_CURRENT_DESKTOP $XDG_SESSION_TYPE
 
-You need `XFCE` and `x11`.
+You need `XFCE` or `X-Cinnamon`, and `x11`.
 
 - Another desktop? Install XFCE first (Debian and Ubuntu: `sudo apt install xfce4`), log out, and pick it at the login screen.
-- `wayland`? Log out and pick the XFCE session that does not say Wayland.
+- `wayland`? Log out and pick the XFCE or Cinnamon session that does not say Wayland.
 
 ## 2. Install
 
@@ -27,6 +27,16 @@ Run it as yourself, without `sudo`. It then:
 4. opens **Glassbar Settings**
 
 Log out and in once. The lock screen and the password prompts change at that point.
+
+### Cinnamon
+
+The same steps, on Linux Mint for example. What is different there:
+
+- Your panels are switched off, not deleted, and come back with "Put it back". The tray icons of your apps sit on a small panel at the top: right-click the first button of the strip on the bottom right to show it
+- Cinnamon shows the notification pop-ups, glassbar collects them on its card
+- The lock screen, the password prompts and the window frames stay Cinnamon's own
+- Quick look is in the right-click menu of Nemo, not on Space
+- Super+Up and Super+Down give the upper and lower half. Super+/ shows the other keys
 
 ## 3. Your picture
 
@@ -89,7 +99,7 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 | Super+Z | Tiles: pick a place for the window |
 | Super+Shift+Z | Tile all windows |
 | Super+S | Saved layouts: keep the open apps and their places, bring them back with one click |
-| Space, in Thunar | Quick look at a file. Works after the next login |
+| Space, in Thunar | Quick look at a file. Works after the next login. In Nemo: right-click, "Quick look" |
 | Super+Left, Super+Right | Half of the screen |
 | Alt+Tab | Switch apps, with live previews |
 | Alt+` | Windows of the same app |
@@ -102,7 +112,7 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 - **Focus timer:** in the calendar card, or right-click a task
 - **Volume per app:** quick settings, the list button beside the volume
 - **Extras** in the settings: night light by the sun, lyrics, quick look, hot corners, top edge (rest the mouse there to see all windows and desktops)
-- **Notifications**: glassbar shows them after you log out and in once. Right-click a pop-up to silence its app. Place and seconds are under Extras. If glassbar does not run, the XFCE program shows them
+- **Notifications**: on XFCE glassbar shows them after you log out and in once. Right-click a pop-up to silence its app. Place and seconds are under Extras. If glassbar does not run, the XFCE program shows them
 - Recording needs `ffmpeg`; PDF pages in quick look need `poppler-utils`
 
 ## 9. Everyday help

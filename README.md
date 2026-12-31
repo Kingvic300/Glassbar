@@ -1,6 +1,6 @@
 # Glassbar
 
-A glass desktop for XFCE on X11: dock, start menu, search, quick settings, widgets, live window previews, calendar with reminders, focus timer, screenshots and recording, notifications, song lyrics, night light, saved window layouts, clipboard history, emoji picker, search inside files, class timetable, memory and battery care, Bluetooth and Wi-Fi without extra windows, phone link, plus matching login screen, lock screen and password prompts.
+A glass desktop for XFCE and Cinnamon on X11: dock, start menu, search, quick settings, widgets, live window previews, calendar with reminders, focus timer, screenshots and recording, notifications, song lyrics, night light, saved window layouts, clipboard history, emoji picker, search inside files, class timetable, memory and battery care, Bluetooth and Wi-Fi without extra windows, phone link, plus matching login screen, lock screen and password prompts.
 
 ![Desktop with widgets](docs/img/desktop.jpg)
 
@@ -24,17 +24,18 @@ It shows which packages it needs and asks before installing them. Your old setti
 
 Then open **Glassbar Settings** from the start menu: your picture (from a web link or a file), colour, glass, wallpaper, start button, icons, dock, widgets, login and lock screen.
 
-Tested on Kali Linux with XFCE 4.20. The installer also knows the packages for Debian, Ubuntu, Fedora and Arch, but nobody has tried those yet. Reports are welcome.
+Tested on Kali Linux with XFCE 4.20, and on Ubuntu 24.04 with Cinnamon 6.0. The installer also knows the packages for Debian, Ubuntu, Fedora and Arch, but nobody has tried those yet. Reports are welcome.
 
 ## Needs
 
-- XFCE on X11 (not Wayland), Python 3.9 or newer
+- XFCE or Cinnamon on X11 (not Wayland), Python 3.9 or newer
 - Login screen: SDDM with Qt 6. With another login manager everything else still works
 - Lock screen: xfce4-screensaver. It is left alone when its version does not match
+- On Cinnamon some things stay Cinnamon's own: see the [setup guide](docs/SETUP.md#cinnamon)
 
 ## Keys
 
-Super: Start. Super+Space: search. Super+A: quick settings. Super+M: memory. Super+C: timetable. Super+V: clipboard. Super+. : emoji. Super+N: notifications. Super+1 to 9: apps on the dock. Super+B: backgrounds. Super+Z: window tiles, or drag a window to the top edge. Alt+Tab: windows. Super+Tab: all windows. Super+S: saved layouts. Print: picture of the screen. Super+Shift+R: record it. Super+Shift+F: focus timer. Space on a file in Thunar: quick look. Super+/ shows them all.
+Super: Start. Super+Space: search. Super+A: quick settings. Super+M: memory. Super+C: timetable. Super+V: clipboard. Super+. : emoji. Super+N: notifications. Super+1 to 9: apps on the dock. Super+B: backgrounds. Super+Z: window tiles, or drag a window to the top edge. Alt+Tab: windows. Super+Tab: all windows. Super+S: saved layouts. Print: picture of the screen. Super+Shift+R: record it. Super+Shift+F: focus timer. Space on a file in Thunar, or a right-click in Nemo: quick look. Super+/ shows them all.
 
 ## Phone
 

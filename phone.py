@@ -2,7 +2,7 @@
 import glob, json, os, shutil, sys, time
 from gi.repository import Gtk, Gio, GLib
 from __main__ import Card, cfg, save_cfg, cls, label, box, sym, btn, pad, bg, sh, spawn
-import iphone
+import desk, iphone
 import subprocess
 
 N = 'org.kde.kdeconnect'; ROOT = '/modules/kdeconnect'; D = N + '.device'; P = 'org.freedesktop.DBus.Properties'
@@ -70,7 +70,7 @@ def setup():
 
 PLAYER = "p=$(busctl --user list --no-legend | grep -o '^org.mpris.MediaPlayer2[^ ]*' | head -1); [ -n \"$p\" ] && dbus-send --session --dest=$p /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player."
 VOL = 'pactl set-sink-volume @DEFAULT_SINK@ '
-RUN = {'gb-lock': ('Lock the PC', 'xflock4'), 'gb-sleep': ('Sleep', 'systemctl suspend'), 'gb-play': ('Play or pause', PLAYER + 'PlayPause'), 'gb-next': ('Next song', PLAYER + 'Next'), 'gb-up': ('Louder', VOL + '+10%'), 'gb-down': ('Quieter', VOL + '-10%'), 'gb-mute': ('Sound on or off', 'pactl set-sink-mute @DEFAULT_SINK@ toggle'), 'gb-over': ('Show all windows', 'gapplication action org.glassbar.Shell overview')}
+RUN = {'gb-lock': ('Lock the PC', ' '.join(desk.LOCK)), 'gb-sleep': ('Sleep', 'systemctl suspend'), 'gb-play': ('Play or pause', PLAYER + 'PlayPause'), 'gb-next': ('Next song', PLAYER + 'Next'), 'gb-up': ('Louder', VOL + '+10%'), 'gb-down': ('Quieter', VOL + '-10%'), 'gb-mute': ('Sound on or off', 'pactl set-sink-mute @DEFAULT_SINK@ toggle'), 'gb-over': ('Show all windows', 'gapplication action org.glassbar.Shell overview')}
 def run_file(i): return os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'kdeconnect', i, 'kdeconnect_runcommand', 'config')
 def runs(i):
     """The commands this phone may run here."""

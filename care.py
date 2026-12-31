@@ -2,7 +2,7 @@
 import datetime, os, re, signal, time
 from gi.repository import Gtk, GdkX11, Gio, GLib, Wnck
 from __main__ import Card, cfg, save_cfg, cls, label, box, sym, btn, pad, app_img, bg, spawn, profile, trim
-import agenda
+import agenda, desk
 def switch(on, f):
     s = Gtk.Switch(active=on); s.quiet = False; s.connect('notify::active', lambda *_: s.quiet or f(s.get_active())); s.set_valign(Gtk.Align.CENTER)
     def put(v): s.quiet = True; s.set_active(v); s.quiet = False
@@ -11,7 +11,7 @@ def switch(on, f):
 # parts of the desktop itself. They are not listed, closing them would end the session
 OURS = {'systemd', '(sd-pam)', 'dbus-daemon', 'dbus-broker', 'dbus-broker-lau', 'dbus-launch', 'Xorg', 'Xwayland', 'sddm', 'sddm-helper', 'lightdm', 'xfwm4', 'xfdesktop', 'xfsettingsd', 'xfconfd', 'pipewire', 'pipewire-pulse', 'wireplumber', 'pulseaudio', 'xcape', 'ssh-agent', 'gpg-agent',
     'polkitd', 'at-spi-bus-laun', 'at-spi2-registr', 'gnome-keyring-d', 'wrapper-2.0', 'startplasma-x11', 'sh-session', 'Xsession', 'pactl', 'busctl', 'ibus-daemon', 'fcitx5', 'kdeconnectd', 'nm-applet', 'blueman-applet', 'blueman-tray', 'light-locker', 'obexd', 'login', 'bwrap'}
-def ours(n): return n in OURS or n.startswith(('xfce4-', 'gvfs', 'xdg-', 'polkit-', 'evolution-', 'dconf', 'tumbler', 'goa-', 'glycin'))
+def ours(n): return n in OURS or n.startswith(('xfce4-', 'cinnamon', 'csd-', 'nemo-desktop', 'gvfs', 'xdg-', 'polkit-', 'evolution-', 'dconf', 'tumbler', 'goa-', 'glycin'))
 def size(b): return f'{b/2**30:.1f} GB' if b >= 2**30 else f'{b/2**20:.0f} MB'
 def named(p, comm):
     """What a person would call it. An interpreter is named after its script."""
@@ -53,7 +53,7 @@ class Memory(Card):
     def __init__(self, shell):
         super().__init__(shell); self.sure = {}; self.asked = {}; self.big, self.of, self.swap = label('', 'clock'), label('', 'dim', 'small', x=1, ell=False), label('', 'dim', 'small', x=1, ell=False); self.bar = cls(Gtk.ProgressBar(), 'fat')
         side = box(True, 1, self.of, self.swap); side.set_valign(Gtk.Align.CENTER); top = box(False, 8); top.pack_start(self.big, True, True, 0); top.pack_start(side, False, False, 0)
-        self.list = box(True, 9); b = pad(box(True, 8, cls(box(True, 8, top, self.bar), 'card'), cls(self.list, 'card')), 10, 10, 10, 10); b.pack_start(btn(label('Task manager', x=.5), lambda: (self.close_(), spawn('xfce4-taskmanager')), 'pill'), False, False, 0); self.add(b)
+        self.list = box(True, 9); b = pad(box(True, 8, cls(box(True, 8, top, self.bar), 'card'), cls(self.list, 'card')), 10, 10, 10, 10); b.pack_start(btn(label('Task manager', x=.5), lambda: (self.close_(), spawn(*desk.TASKS)), 'pill'), False, False, 0); self.add(b)
     def wins(self):
         out = {}
         for w in self.shell.scr.get_windows():
