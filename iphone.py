@@ -118,9 +118,14 @@ class IPhone:
             self.tries = 0; self.told()
             if SONG in c: note(SONG, lambda: [self.write(SONG, bytes(b)) for b in ((0, 1), (2, 0, 1, 2, 3))], print)
             if PLAY in c: note(PLAY, None, print)
-    def write(self, u, b, bad=None):
+    def write(self, u, b, bad=None, left=30):
+        """Bluetooth takes one write at a time for each part. While it is busy, ours waits its turn."""
         q = self.chars(self.path or '-').get(u)
-        if q: self.call(q, CH, 'WriteValue', GLib.Variant('(aya{sv})', (b, {'type': GLib.Variant('s', 'request')})), None, bad)
+        def no(e):
+            if 'InProgress' in e.message and left and self.ready: GLib.timeout_add(120, lambda: self.write(u, b, bad, left - 1) and False)
+            elif bad: bad(e)
+            else: print('iphone:', e.message, file=sys.stderr)
+        if q: self.call(q, CH, 'WriteValue', GLib.Variant('(aya{sv})', (b, {'type': GLib.Variant('s', 'request')})), None, no)
     # ---- what the phone says
     def heard(self, u, b):
         if u == NEWS and len(b) >= 8:
