@@ -67,6 +67,23 @@ def set_avatar(im):
         p = b.call_sync(n, '/org/freedesktop/Accounts', n, 'FindUserById', v('(x)', (os.getuid(),)), None, 0, 4000).unpack()[0]; b.call_sync(n, p, n + '.User', 'SetIconFile', v('(s)', (f,)), None, 0, 4000)
     except Exception as e: print('account picture:', e)
 
+def my_name():
+    """The name of this account as it is now. Login screen, lock screen and start menu show it. Without one: the login name."""
+    import pwd
+    u = pwd.getpwuid(os.getuid()); n = u.pw_gecos.split(',')[0].strip(); return n if n not in ('', 'Unknown') else u.pw_name
+def set_name(n):
+    """Changes the name people see. The login name and the home folder stay."""
+    from gi.repository import Gio, GLib
+    n = ' '.join(n.split())
+    if not n: raise Oops('Type a name first.')
+    if len(n) > 60: raise Oops('That name is too long.')
+    if any(c in ':,' or not c.isprintable() for c in n): raise Oops('A name cannot have a comma or a colon.')   # the account file uses them
+    try:
+        b = Gio.bus_get_sync(Gio.BusType.SYSTEM); s = 'org.freedesktop.Accounts'; p = b.call_sync(s, '/org/freedesktop/Accounts', s, 'FindUserById', GLib.Variant('(x)', (os.getuid(),)), None, 0, 4000).unpack()[0]
+        b.call_sync(s, p, s + '.User', 'SetRealName', GLib.Variant('(s)', (n,)), None, Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION, 60000)
+    except GLib.Error as e: print('name:', e.message); raise Oops('This PC does not let glassbar change the name. In a terminal: chfn')
+    return n
+
 WALLS = MINE + '/walls'
 def walls():
     """The collection, oldest first."""

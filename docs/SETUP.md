@@ -38,9 +38,9 @@ The same steps, on Linux Mint for example. What is different there:
 - Quick look is in the right-click menu of Nemo, not on Space
 - Super+Up and Super+Down give the upper and lower half. Super+/ shows the other keys
 
-## 3. Your picture
+## 3. Your picture and name
 
-**Glassbar Settings**, "Your picture". Open it any time from the start menu: click your name.
+**Glassbar Settings**, "Your picture". Your name is changed there too, under the picture. Open it any time from the start menu: click your name.
 
 1. Paste a web link and press **Get**, or press **Choose a file**, or drop a picture on the window.
 2. Drag to move it, turn the wheel to zoom.

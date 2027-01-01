@@ -96,14 +96,22 @@ class Settings(Glass):
         self.pic = Gtk.DrawingArea(); self.pic.set_size_request(224, 224); self.pic.connect('draw', self.draw_pic); self.pic.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.BUTTON1_MOTION_MASK | Gdk.EventMask.SCROLL_MASK)
         self.pic.connect('button-press-event', lambda _, e: self.src and setattr(self, 'drag', (e.x, e.y, self.x, self.y)) or True); self.pic.connect('button-release-event', lambda *_: setattr(self, 'drag', None) or True); self.pic.connect('motion-notify-event', self.slide); self.pic.connect('scroll-event', lambda _, e: self.zoomer.set_value(self.zoomer.get_value() + (.15 if e.direction == Gdk.ScrollDirection.UP else -.15 if e.direction == Gdk.ScrollDirection.DOWN else 0)) or True)
         self.zoomer = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 4, .05); self.zoomer.set_draw_value(False); self.zoomer.connect('value-changed', lambda s: (setattr(self, 'zoom', s.get_value()), self.recut())); self.hint = label('', 'dim', 'small', x=.5); self.hint.set_size_request(224, -1)
-        left = box(True, 10, self.pic, self.zoomer, self.hint); left.set_valign(Gtk.Align.START)
+        self.nm = cls(Gtk.Entry(placeholder_text='Your name', max_length=60, width_chars=8), 'field'); self.nm.connect('activate', lambda *_: self.save_name()); self.nm.connect('changed', lambda *_: self.nb.set_sensitive(self.nm.get_text().strip() not in ('', pics.my_name()))); self.nb = btn(label('Save', ell=False), self.save_name, 'pill'); nl = box(False, 8); nl.pack_start(self.nm, True, True, 0); nl.pack_start(self.nb, False, False, 0)
+        left = box(True, 10, self.pic, self.zoomer, self.hint, label('Your name', 'h'), nl); left.set_valign(Gtk.Align.START)
         self.url = Gtk.Entry(placeholder_text='https://…'); cls(self.url, 'field'); self.url.connect('activate', lambda *_: self.get_url()); line = box(False, 8); line.pack_start(self.url, True, True, 0); line.pack_start(btn(label('Get', ell=False), self.get_url, 'pill'), False, False, 0)
         self.also = self.switch(True, lambda on: None); self.save = btn(label('Use this picture', ell=False, x=.5), self.save_pic, 'main'); self.save.set_sensitive(False); wide = lambda t, f: btn(label(t, ell=False, x=.5), f, 'pill')
         self.also_row = self.row('Login screen too', 'Asks for your password, because the login screen belongs to the whole PC.', self.also)
         right = box(True, 10, label('From a web link', 'h'), line, pad(label('From this PC', 'h'), 8), wide('Choose a file', lambda: self.pick('Your picture', self.from_file)), wide('Plain one', self.plain), pad(self.also_row, 8), self.save)
         self.connect('drag-data-received', self.dropped); self.drag_dest_set(Gtk.DestDefaults.ALL, [], Gdk.DragAction.COPY); self.drag_dest_add_uri_targets()
-        body = box(False, 28, left); body.pack_start(right, True, True, 0); return box(True, 16, box(True, 3, label('Your picture', 'title'), text('Shown on the login screen, the lock screen and in the start menu. Paste a link, choose a file, or drop one here.', 'dim')), body)
+        body = box(False, 28, left); body.pack_start(right, True, True, 0); return box(True, 16, box(True, 3, label('Your picture and name', 'title'), text('Shown on the login screen, the lock screen and in the start menu. Paste a link, choose a file, or drop one here.', 'dim')), body)
+    def save_name(self):
+        def done(n): self.nm.set_text(n); self.nb.set_sensitive(False); self.shell.start.me.set_text(n); self.say('Done. Login screen, lock screen and start menu show it.', 'good')
+        def work():
+            try: return pics.set_name(self.nm.get_text())
+            except pics.Oops: GLib.timeout_add(150, lambda: self.nm.grab_focus_without_selecting() and False); raise
+        if self.nb.get_sensitive(): self.do('Saving…', work, done)
     def load_now(self):
+        self.nm.set_text(pics.my_name()); self.nb.set_sensitive(False); GLib.idle_add(lambda: (self.url.grab_focus(), self.nm.select_region(0, 0)) and False)
         try: self.cut = pics.read(HOME + '/.face')
         except (pics.Oops, OSError): self.cut = Image.open(HERE + '/login/theme/avatar.png')
         self.cut = pics.crop(self.cut, .5, .5); self.shown = pix(self.cut); self.hint.set_text('In use now'); self.zoomer.set_sensitive(False); self.save.set_sensitive(False); self.pic.queue_draw()
