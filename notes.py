@@ -215,7 +215,7 @@ class Pop:
     def menu(self, n, e, at):
         m = Gtk.Menu(); g = n.group(); off = g in cfg['hush']
         def flip(_): cfg['hush'] = [k for k in cfg['hush'] if k != g] if off else cfg['hush'] + [g]; save_cfg()
-        for t, f in (*(() if desk.CINNAMON else ((f"{'Show' if off else 'No'} pop-ups from {n.who}", flip),)), ('Dismiss', lambda _: self.drop(n)), ('Notification settings', lambda _: GLib.timeout_add(150, lambda: self.shell.open_settings('extra') and False))): i = Gtk.MenuItem(label=t); i.connect('activate', f); m.append(i)
+        for t, f in (*(() if not desk.POPS else ((f"{'Show' if off else 'No'} pop-ups from {n.who}", flip),)), ('Dismiss', lambda _: self.drop(n)), ('Notification settings', lambda _: GLib.timeout_add(150, lambda: self.shell.open_settings('extra') and False))): i = Gtk.MenuItem(label=t); i.connect('activate', f); m.append(i)
         if isinstance(at, Toast):
             self.menu_on = True; self.open = m; m.connect('deactivate', lambda *_: setattr(self, 'menu_on', False)); m.attach_to_widget(self.shell.left); m.show_all(); m.popup_at_pointer(e)
         else: at.pop_menu(m, e)

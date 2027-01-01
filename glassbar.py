@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""glassbar: dock, start menu, search and quick settings for XFCE and Cinnamon on X11.
+"""glassbar: dock, start menu, search and quick settings for XFCE, Cinnamon, GNOME, Budgie, KDE Plasma, MATE and LXQt on X11.
 Drive it with: gapplication action org.glassbar.Shell start|search|quick|calendar|battery|clipboard|emoji|notifications|keys|app1..app9|next|previous|window|quit"""
 import math, gi, calendar, datetime, json, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request
 gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0'); gi.require_version('GdkX11', '3.0'); gi.require_version('Wnck', '3.0'); gi.require_version('PangoCairo', '1.0')
@@ -1214,10 +1214,10 @@ class Bar(Glass):
         self.anim = GLib.timeout_add(16, step)
 
 class Tray:
-    """The XFCE panel holds only app tray icons. It stays off screen until a right-click on the ^ button asks for it. Its own auto-hide must be off."""
+    """The desktop's own panel holds only app tray icons. It stays off screen until a right-click on the ^ button asks for it. Its own auto-hide must be off."""
     def __init__(self, shell): self.shell = shell; self.on = False; self.win = None; self.away = 0
     def find(self):
-        w = next((w for w in Wnck.Screen.get_default().get_windows() if w.get_window_type() == Wnck.WindowType.DOCK and (w.get_class_group_name() or '').lower() == 'xfce4-panel'), None)
+        w = next((w for w in Wnck.Screen.get_default().get_windows() if w.get_window_type() == Wnck.WindowType.DOCK and (w.get_class_group_name() or '').lower() == desk.PANEL), None) if desk.PANEL else None
         if w is not self.win:
             self.win = w
             if w: w.connect('geometry-changed', lambda *_: GLib.idle_add(lambda: self.lay() and False))
@@ -1270,6 +1270,19 @@ class PanelTray(Tray):
         else: self.away += 1
         if self.away > (4 if self.seen else 25) and not self.shell.menu_grab(): self.set(False)
         return self.on
+
+class ShellTray(Tray):
+    """The same on GNOME. Its top bar is no window either, our extension (gnome/body.js) shows and hides it."""
+    def find(self): pass
+    def lay(self): spawn('gdbus', 'call', '--session', '-d', 'org.gnome.Shell', '-o', '/org/glassbar/Panel', '-m', 'org.glassbar.Panel.Show', 'true' if self.on else 'false')
+    def hovered(self): X, Y, W, H = screen_size(); x, y = pointer(); return self.on and X <= x < X + W and Y <= y < Y + 40
+    def set(self, on):
+        if on == self.on: return
+        self.on = on; self.away = 0; self.seen = False; self.lay(); self.shell.status.mark(); self.shell.bars_update()
+        if on:
+            for p in self.shell.popups: p.close_()
+            GLib.timeout_add(300, self.watch)
+    watch = PanelTray.watch
 
 class Status(Bar):
     """Bottom right strip: ^, VPN, network, volume, battery, clock, notifications."""
@@ -1573,7 +1586,7 @@ class Shell(Gtk.Application):
         p = self.css = Gtk.CssProvider(); p.load_from_data(css()); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)   # above ~/.config/gtk-3.0/gtk.css
         Gtk.Settings.get_default().set_property('gtk-application-prefer-dark-theme', True)
         self.set_icons()
-        self.apps = Apps(); self.start, self.search, self.quick, self.cal, self.power = Start(self), Search(self), Quick(self), Calendar(self), Battery(self); import extras, tiles, walls, overview, shots, agenda, quicklook, ambient, layouts, notes, care, classes, phone, cool, usage, helpers, study; self.shots = shots.Shots(self); self.papers = walls.Papers(self); self.tiles, self.fill = tiles.Tiles(self), tiles.Fill(self); self.clips, self.emoji, self.notes, self.keys = extras.Clips(self), extras.Emoji(self), notes.Notes(self), extras.Keys(self); self.mem, self.phone, self.table = care.Memory(self), phone.Phone(self), classes.Table(self); self.heat, self.used, self.snips, self.hands, self.voice, self.study = cool.Cool(self), usage.Usage(self), helpers.Snips(self), helpers.Hands(self), helpers.Voice(self), study.Study(self); self.cards = (self.quick, self.cal, self.power, self.notes, self.mem, self.phone, self.heat, self.used); self.popups = (self.mem, self.phone, self.table, self.heat, self.used, self.snips, self.start, self.search, self.quick, self.cal, self.power, self.clips, self.emoji, self.notes, self.keys, self.tiles, self.fill, self.papers); self.peek = Peek(self); self.dock, self.left = Dock(self), Left(self); self.osd = Level(); self.tray = (PanelTray if desk.CINNAMON else Tray)(self); self.status = Status(self); self.status.connect('size-allocate', lambda *_: self.dock.lay()); self.status.watch_light(); self.quick.night_on and bg(lambda: [sh(*c) for c in self.quick.gamma()]); self.bars = [self.dock, self.left, self.status]
+        self.apps = Apps(); self.start, self.search, self.quick, self.cal, self.power = Start(self), Search(self), Quick(self), Calendar(self), Battery(self); import extras, tiles, walls, overview, shots, agenda, quicklook, ambient, layouts, notes, care, classes, phone, cool, usage, helpers, study; self.shots = shots.Shots(self); self.papers = walls.Papers(self); self.tiles, self.fill = tiles.Tiles(self), tiles.Fill(self); self.clips, self.emoji, self.notes, self.keys = extras.Clips(self), extras.Emoji(self), notes.Notes(self), extras.Keys(self); self.mem, self.phone, self.table = care.Memory(self), phone.Phone(self), classes.Table(self); self.heat, self.used, self.snips, self.hands, self.voice, self.study = cool.Cool(self), usage.Usage(self), helpers.Snips(self), helpers.Hands(self), helpers.Voice(self), study.Study(self); self.cards = (self.quick, self.cal, self.power, self.notes, self.mem, self.phone, self.heat, self.used); self.popups = (self.mem, self.phone, self.table, self.heat, self.used, self.snips, self.start, self.search, self.quick, self.cal, self.power, self.clips, self.emoji, self.notes, self.keys, self.tiles, self.fill, self.papers); self.peek = Peek(self); self.dock, self.left = Dock(self), Left(self); self.osd = Level(); self.tray = (PanelTray if desk.CINNAMON else ShellTray if desk.KIND == "GNOME" else Tray)(self); self.status = Status(self); self.status.connect('size-allocate', lambda *_: self.dock.lay()); self.status.watch_light(); self.quick.night_on and bg(lambda: [sh(*c) for c in self.quick.gamma()]); self.bars = [self.dock, self.left, self.status]
         for w in (*self.popups, *self.bars, self.peek): self.add_window(w)
         s = self.scr = Wnck.Screen.get_default(); s.force_update(); self.over = overview.Overview(self); self.look = quicklook.Look(self); self.dock.sync()
         [b.show_all() for b in self.bars]; self.tray.find()
@@ -1589,6 +1602,7 @@ class Shell(Gtk.Application):
             def now(): self.paper_wait = 0; return self.new_paper()
             self.paper_wait = GLib.timeout_add(400, now)
         self.paper_file = desk.watch_wallpaper(moved)
+        if desk.OTHER: import grab; self.grab = grab.Keys(self)
         self.apps.mon.connect_after('changed', lambda *_: self.dock.rebuild()); Gdk.Screen.get_default().connect('size-changed', lambda *_: [b.lay() for b in self.bars]); self.later_update(300)
     def warm(self):
         """Draw every card once, invisible and out of reach, while nobody waits. The first drawing loads all icons and would take a third of a second."""

@@ -18,9 +18,22 @@ def nemo(on):
     if not on: return os.path.exists(NEMO) and os.remove(NEMO)
     os.makedirs(os.path.dirname(NEMO), exist_ok=True)
     with open(NEMO, 'w', encoding='utf8') as h: h.write('[Nemo Action]\nActive=true\nName=Quick look\nComment=Show the file without opening an app\nExec=gapplication launch org.glassbar.Shell %F\nIcon-Name=edit-find-symbolic\nSelection=notnone\nExtensions=any;\nQuote=double\n')
+SCRIPT = '#!/bin/sh\n# Quick look (glassbar)\nexec gapplication launch org.glassbar.Shell "$@"\n'
+CONF, DATA = GLib.get_user_config_dir(), GLib.get_user_data_dir()
+MENU = {   # the right-click menus of the other file managers: what to say, where the entry goes, what is in it
+    'nautilus': ('Right-click a file, Scripts, "Quick look"', DATA + '/nautilus/scripts/Quick look', SCRIPT), 'caja': ('Right-click a file, Scripts, "Quick look"', CONF + '/caja/scripts/Quick look', SCRIPT),
+    'dolphin': ('Right-click a file in Dolphin, "Quick look"', DATA + '/kio/servicemenus/glassbar-look.desktop', '[Desktop Entry]\nType=Service\nMimeType=all/allfiles;inode/directory;\nX-KDE-ServiceTypes=KonqPopupMenu/Plugin\nX-KDE-Priority=TopLevel\nActions=look;\n\n[Desktop Action look]\nName=Quick look\nIcon=edit-find\nExec=gapplication launch org.glassbar.Shell %F\n'),
+    'pcmanfm-qt': ('Right-click a file, "Quick look"', DATA + '/file-manager/actions/glassbar-look.desktop', '[Desktop Entry]\nType=Action\nName=Quick look\nIcon=edit-find\nProfiles=look;\n\n[X-Action-Profile look]\nMimeTypes=all/all;\nExec=gapplication launch org.glassbar.Shell %F\n')}
+MENU['nemo'] = 'Right-click a file in Nemo, "Quick look"', NEMO, None
+WHERE = MENU.get(desk.FILES, ('Needs a file manager that glassbar knows',))[0]
+def menu(on):
+    _, f, t = MENU[desk.FILES]
+    if on: os.makedirs(os.path.dirname(f), exist_ok=True); open(f, 'w', encoding='utf8').write(t); os.chmod(f, 0o755)
+    elif os.path.exists(f): os.remove(f)
 def hook(on=True):
     """Space in Thunar. Its own actions and keys stay as they are. The key counts from the next start of Thunar, it reads that file only once."""
-    if desk.CINNAMON: return nemo(on)
+    if desk.FILES == 'nemo': return nemo(on)
+    if desk.FILES in MENU: return menu(on)
     u, a = THUNAR + '/uca.xml', THUNAR + '/accels.scm'; os.makedirs(THUNAR, exist_ok=True); rd = lambda f: open(f, encoding='utf8').read() if os.path.exists(f) else ''
     def wr(f, s):
         with open(f + '.new', 'w', encoding='utf8') as h: h.write(s)

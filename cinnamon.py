@@ -14,16 +14,17 @@ strv = lambda l: GLib.Variant('as', l)
 
 class Kept:
     """What was there before us, written down once per key. None: it was never set."""
-    def __init__(self):
+    def __init__(self, file=KEPT):
+        self.file = file
         try:
-            with open(KEPT) as f: self.d = json.load(f)
+            with open(file) as f: self.d = json.load(f)
         except FileNotFoundError: self.d = {'panel': None, 'was': {}}
     def save(self):
-        os.makedirs(os.path.dirname(KEPT), exist_ok=True)
-        with open(KEPT + '.new', 'w') as f: json.dump(self.d, f, indent=1)
-        os.replace(KEPT + '.new', KEPT)
+        os.makedirs(os.path.dirname(self.file), exist_ok=True)
+        with open(self.file + '.new', 'w') as f: json.dump(self.d, f, indent=1)
+        os.replace(self.file + '.new', self.file)
     def set(self, schema, key, value, path=None):
-        """Leaves out what this version of Cinnamon does not know."""
+        """Leaves out what this version of the desktop does not know."""
         if not has(schema, key): return
         s = settings(schema, path); k = f'{schema}|{path or ""}|{key}'
         if k not in self.d['was']: v = s.get_user_value(key); self.d['was'][k] = v.print_(True) if v else None; self.save()
@@ -37,7 +38,7 @@ class Kept:
             s = settings(schema, path or None)
             if was[k] is None: s.reset(key)
             else: s.set_value(key, GLib.Variant.parse(s.get_value(key).get_type(), was[k], None, None))
-        Gio.Settings.sync(); os.remove(KEPT)
+        Gio.Settings.sync(); os.remove(self.file)
 
 def on():
     k = Kept(); s = settings(SHELL)

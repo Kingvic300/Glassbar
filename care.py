@@ -9,9 +9,9 @@ def switch(on, f):
     s.put = put; return s
 
 # parts of the desktop itself. They are not listed, closing them would end the session
-OURS = {'systemd', '(sd-pam)', 'dbus-daemon', 'dbus-broker', 'dbus-broker-lau', 'dbus-launch', 'Xorg', 'Xwayland', 'sddm', 'sddm-helper', 'lightdm', 'xfwm4', 'xfdesktop', 'xfsettingsd', 'xfconfd', 'pipewire', 'pipewire-pulse', 'wireplumber', 'pulseaudio', 'xcape', 'ssh-agent', 'gpg-agent',
+OURS = {'systemd', '(sd-pam)', 'dbus-daemon', 'dbus-broker', 'dbus-broker-lau', 'dbus-launch', 'Xorg', 'Xwayland', 'sddm', 'sddm-helper', 'lightdm', 'xfwm4', 'marco', 'openbox', 'picom', 'xfdesktop', 'xfsettingsd', 'xfconfd', 'pipewire', 'pipewire-pulse', 'wireplumber', 'pulseaudio', 'xcape', 'ssh-agent', 'gpg-agent',
     'polkitd', 'at-spi-bus-laun', 'at-spi2-registr', 'gnome-keyring-d', 'wrapper-2.0', 'startplasma-x11', 'sh-session', 'Xsession', 'pactl', 'busctl', 'ibus-daemon', 'fcitx5', 'kdeconnectd', 'nm-applet', 'blueman-applet', 'blueman-tray', 'light-locker', 'obexd', 'login', 'bwrap'}
-def ours(n): return n in OURS or n.startswith(('xfce4-', 'cinnamon', 'csd-', 'nemo-desktop', 'gvfs', 'xdg-', 'polkit-', 'evolution-', 'dconf', 'tumbler', 'goa-', 'glycin'))
+def ours(n): return n in OURS or n.startswith(('xfce4-', 'cinnamon', 'csd-', 'gsd-', 'gnome-session', 'gnome-shell', 'budgie-', 'mate-settings', 'mate-session', 'mate-panel', 'mate-screensaver', 'mate-power', 'lxqt-', 'plasma', 'kwin', 'kded', 'ksmserver', 'kglobalaccel', 'baloo', 'kactivity', 'kwalletd', 'nemo-desktop', 'gvfs', 'xdg-', 'polkit-', 'evolution-', 'dconf', 'tumbler', 'goa-', 'glycin'))
 def size(b): return f'{b/2**30:.1f} GB' if b >= 2**30 else f'{b/2**20:.0f} MB'
 def named(p, comm):
     """What a person would call it. An interpreter is named after its script."""

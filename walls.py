@@ -47,7 +47,7 @@ class Walls:
         self.use(p); self.shell.papers.mark()
     def tick(self):
         d = Gdk.Display.get_default(); m = d.get_primary_monitor() or d.get_monitor(0); g = m and m.get_geometry(); s = g and (g.width, g.height)
-        if s and s != self.size and not self.busy and not desk.CINNAMON: self.size = s; bg(lambda: subprocess.run([sys.executable, HERE + '/lock/build.py'], capture_output=True), lambda _: None)   # the lock screen is laid out for this size
+        if s and s != self.size and not self.busy and desk.XFCE: self.size = s; bg(lambda: subprocess.run([sys.executable, HERE + '/lock/build.py'], capture_output=True), lambda _: None)   # the lock screen is laid out for this size
         m = cfg['slides']
         if m and not self.busy and not 0 <= time.time() - cfg['changed'] < m*60:
             a = self.shell.scr.get_active_window()

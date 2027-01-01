@@ -1,6 +1,6 @@
 # Glassbar
 
-A glass desktop for XFCE and Cinnamon on X11: dock, start menu, search, quick settings, widgets, live window previews, calendar with reminders, focus timer, screenshots, text from the screen, GIFs and recording, voice typing, text shortcuts, exams, study mode, screen time, heat care, notifications, song lyrics, night light, saved window layouts, clipboard history, emoji picker, search inside files, class timetable, memory and battery care, Bluetooth and Wi-Fi without extra windows, phone link, plus matching login screen, lock screen and password prompts.
+A glass desktop for XFCE, Cinnamon, GNOME, KDE Plasma, MATE, LXQt and Budgie on X11: dock, start menu, search, quick settings, widgets, live window previews, calendar with reminders, focus timer, screenshots, text from the screen, GIFs and recording, voice typing, text shortcuts, exams, study mode, screen time, heat care, notifications, song lyrics, night light, saved window layouts, clipboard history, emoji picker, search inside files, class timetable, memory and battery care, Bluetooth and Wi-Fi without extra windows, phone link, plus matching login screen, lock screen and password prompts.
 
 ![Desktop with widgets](docs/img/desktop.jpg)
 
@@ -24,14 +24,15 @@ It shows which packages it needs and asks before installing them. Your old setti
 
 Then open **Glassbar Settings** from the start menu: your picture (from a web link or a file), colour, glass, wallpaper, start button, icons, dock, widgets, login and lock screen.
 
-Tested on Kali Linux with XFCE 4.20, and on Ubuntu 24.04 with Cinnamon 6.0. The installer also knows the packages for Debian, Ubuntu, Fedora and Arch, but nobody has tried those yet. Reports are welcome.
+Tested on Kali Linux with XFCE 4.20, and on Ubuntu 24.04 with Cinnamon 6.0. **GNOME, KDE Plasma, MATE, LXQt and Budgie are new and not tested on a real desktop yet.** Your old panels and shortcuts are kept first, `bash ~/.local/share/glassbar/restore.sh` brings them back. The installer also knows the packages for Debian, Ubuntu, Fedora and Arch, but nobody has tried those yet. Reports are welcome.
 
 ## Needs
 
-- XFCE or Cinnamon on X11 (not Wayland), Python 3.9 or newer
+- X11, not Wayland, with XFCE, Cinnamon, GNOME, KDE Plasma, MATE, LXQt or Budgie. Python 3.9 or newer
+- GNOME 50 and Budgie 10.10 have no X11 session any more. There, install XFCE, Cinnamon or MATE beside it
 - Login screen: SDDM with Qt 6. With another login manager everything else still works
-- Lock screen: xfce4-screensaver, with the same look as the login screen. It is left alone when its version does not match
-- On Cinnamon some things stay Cinnamon's own: see the [setup guide](docs/SETUP.md#cinnamon)
+- Lock screen: on XFCE, xfce4-screensaver, with the same look as the login screen. It is left alone when its version does not match
+- Outside XFCE some things stay the desktop's own: see the [setup guide](docs/SETUP.md#your-desktop)
 
 ## Keys
 

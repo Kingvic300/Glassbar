@@ -1,25 +1,26 @@
 #!/bin/bash
-# Applies the glassbar desktop look to the running XFCE or Cinnamon session. Undo with restore.sh.
+# Applies the glassbar desktop look to the running session. Undo with restore.sh.
 G=$(dirname "$(realpath "$0")"); C=${XDG_CONFIG_HOME:-$HOME/.config}
 q(){ xfconf-query -c "$@"; }
 setp(){ xfconf-query -c "$1" -p "$2" -n -t "$3" -s "$4"; }
 PY=$(command -v python3)
-[[ ${XDG_CURRENT_DESKTOP^^} == *CINNAMON* ]] && cin=1 || cin=
+K=$("$PY" "$G/desk.py"); K=${K:-XFCE}; W=; case $K in XFCE) ;; CINNAMON) W=cinnamon;; *) W=others;; esac   # W: who sets it up, empty for XFCE
+J=$G/backup/${K,,}.json
 has(){ gdbus call --session -d org.freedesktop.DBus -o / -m org.freedesktop.DBus.NameHasOwner "$1" | grep -q true; }
 # keep what was there, once. restore.sh reads it
 X=xfce4/xfconf/xfce-perchannel-xml; mkdir -p "$G/backup"
-if [ $cin ] && [ ! -f "$G/backup/cinnamon.json" ]; then   # cinnamon.py writes the settings down, one by one
+if [ $W ] && [ ! -f "$J" ]; then   # cinnamon.py and others.py write the settings down, one by one
   mkdir -p "$G/backup/gtk-3.0"; [ -f "$G/backup/gtk-3.0/gtk.css" ] || { [ -f "$C/gtk-3.0/gtk.css" ] && sed '/glassbar begin/,/glassbar end/d' "$C/gtk-3.0/gtk.css" > "$G/backup/gtk-3.0/gtk.css"; }; echo "Your old settings are kept in $G/backup"
-elif [ ! $cin ] && [ ! -d "$G/backup/$X" ]; then
+elif [ ! $W ] && [ ! -d "$G/backup/$X" ]; then
   mkdir -p "$G/backup/$X" "$G/backup/gtk-3.0"
   for f in xfce4-panel xfce4-keyboard-shortcuts xfce4-desktop xfwm4 xsettings xfce4-notifyd xfce4-power-manager; do [ -f "$C/$X/$f.xml" ] && cp "$C/$X/$f.xml" "$G/backup/$X/"; done
   [ -f "$C/gtk-3.0/gtk.css" ] && cp "$C/gtk-3.0/gtk.css" "$G/backup/gtk-3.0/"; echo "Kept your old settings in $G/backup"
 fi
 [ -d "$G/theme" ] && { mkdir -p "$HOME/.themes/Glassbar"; cp -r "$G/theme/." "$HOME/.themes/Glassbar/"; }
 WALL=$("$PY" -c "import sys; sys.dont_write_bytecode = True; sys.path.insert(0, '$G'); import conf, os; w = conf.load().get('wallpaper'); print(w if w and os.path.exists(w) else '$G/wallpaper.png')")
-if [ $cin ]; then
+if [ $W ]; then
 # panel, level display, hot corners, and the wallpaper on every screen
-"$PY" "$G/cinnamon.py" on; "$PY" -c "import sys; sys.dont_write_bytecode = True; sys.path.insert(0, '$G'); import desk; desk.set_wallpaper(sys.argv[1])" "$WALL"
+"$PY" "$G/$W.py" on; "$PY" -c "import sys; sys.dont_write_bytecode = True; sys.path.insert(0, '$G'); import desk; desk.set_wallpaper(sys.argv[1])" "$WALL"
 else
 # wallpaper on every connected screen
 for m in $(LC_ALL=C xrandr | awk '/ connected/{print $1}'); do
@@ -58,7 +59,8 @@ menu > separator { background-color: rgba(255,255,255,.13); }
 tooltip, tooltip.background { background-color: rgba(20,20,21,.95); background-image: none; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; }
 /* glassbar end */
 D
-if [ ! $cin ]; then
+[ $K != MATE ] && [ $K != LXQT ] || sh "$G/notifyd.sh" --on $K
+if [ ! $W ]; then
 (setsid xfce4-panel >/dev/null 2>&1 &)
 # glassbar shows notifications from the next login, XFCE's own program stays as the spare one. It shows the brightness level too
 sh "$G/notifyd.sh" --on
@@ -76,7 +78,7 @@ bash "$G/keys.sh"
 # colour, window buttons, and apps that draw their own title bar
 "$PY" "$G/look.py"
 # the desktops this was set up on, glassbar starts only there
-ON=; [ -d "$G/backup/$X" ] && ON='XFCE;'; [ -f "$G/backup/cinnamon.json" ] && ON="${ON}X-Cinnamon;"
+ON=; [ -d "$G/backup/$X" ] && ON='XFCE;'; for p in cinnamon:X-Cinnamon gnome:GNOME budgie:Budgie kde:KDE mate:MATE lxqt:LXQt; do [ -f "$G/backup/${p%:*}.json" ] && ON="$ON${p#*:};"; done
 [ -f "$C/autostart/glassbar-super.desktop" ] && sed -i "s/^OnlyShowIn=.*/OnlyShowIn=$ON/" "$C/autostart/glassbar-super.desktop"
 # a tap on Super opens Start. xcape turns the tap into Ctrl+Escape, Super+key stays free
 if ! grep -lqs xcape /etc/xdg/autostart/*.desktop "$C"/autostart/*.desktop && command -v xcape >/dev/null; then
@@ -94,6 +96,10 @@ Categories=Settings;DesktopSettings;
 Keywords=avatar;picture;login;theme;wallpaper;dock;accent;
 StartupWMClass=glassbar-settings
 D
+# LXQt has nothing that draws see-through windows
+if [ $K = LXQT ] && command -v picom >/dev/null && ! grep -lqsE 'picom|compton' "$C"/autostart/*.desktop; then
+  printf '[Desktop Entry]\nType=Application\nName=See-through windows (glassbar)\nExec=picom --config /dev/null --backend xrender\nOnlyShowIn=LXQt;\n' > "$C/autostart/glassbar-picom.desktop"; pgrep -u "$(id -u)" -x picom >/dev/null || (setsid picom --config /dev/null --backend xrender >/dev/null 2>&1 &)
+fi
 # start now and at login
 mkdir -p "$C/autostart"
 cat > "$C/autostart/glassbar.desktop" <<D

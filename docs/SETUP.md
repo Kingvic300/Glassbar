@@ -8,10 +8,10 @@ Open a terminal and run:
 
     echo $XDG_CURRENT_DESKTOP $XDG_SESSION_TYPE
 
-You need `XFCE` or `X-Cinnamon`, and `x11`.
+You need `x11`, and one of `XFCE`, `X-Cinnamon`, `GNOME`, `KDE`, `MATE`, `LXQt` or `Budgie`.
 
-- Another desktop? Install XFCE first (Debian and Ubuntu: `sudo apt install xfce4`), log out, and pick it at the login screen.
-- `wayland`? Log out and pick the XFCE or Cinnamon session that does not say Wayland.
+- `wayland`? Log out and pick the session that says X11 or Xorg at the login screen: "Ubuntu on Xorg", "GNOME on Xorg", "Plasma (X11)". Some systems have it as an extra package: `plasma-session-x11` on Debian and Ubuntu, `plasma-workspace-x11` on Fedora.
+- No such session? GNOME 50 and Budgie 10.10 dropped X11. Glassbar cannot run there. Install XFCE beside it (Debian and Ubuntu: `sudo apt install xfce4`), log out, and pick it at the login screen.
 
 ## 2. Install
 
@@ -28,9 +28,26 @@ Run it as yourself, without `sudo`. It then:
 
 Log out and in once. The lock screen and the password prompts change at that point.
 
+### Your desktop
+
+GNOME, Budgie, KDE Plasma, MATE and LXQt are new and not tested on a real desktop yet. If something goes wrong, `bash ~/.local/share/glassbar/restore.sh` puts your old desktop back. Please report it.
+
+The same steps everywhere. Outside XFCE the lock screen, the password prompts and the window frames stay the desktop's own, and quick look sits in the right-click menu of the file manager. "Put it back" brings the old panels and shortcuts back.
+
+| | Old panels | Notifications | App tray icons |
+|---|---|---|---|
+| **GNOME** | The top bar goes away after you log out and in once. Ubuntu Dock, Dash to Dock and Dash to Panel are switched off | GNOME shows the pop-ups, glassbar collects them | Right-click the first button of the strip at the bottom right: the top bar comes out |
+| **Budgie** | They hide until the mouse touches their edge | Budgie shows them, glassbar collects them | On the Budgie panel |
+| **KDE Plasma** | Taken away, and one small panel for the tray | Plasma shows them, glassbar collects them | Right-click the first button |
+| **MATE** | Taken away, and one small panel for the tray | Glassbar shows them, after you log out and in once | Right-click the first button |
+| **LXQt** | The same | Glassbar shows them, after you log out and in once | Right-click the first button |
+
+- On these five, glassbar listens for its keys itself, so they are not in the keyboard settings of the desktop
+- LXQt needs `picom` for see-through windows, the installer adds it
+
 ### Cinnamon
 
-The same steps, on Linux Mint for example. What is different there:
+On Linux Mint for example. What is different there:
 
 - Your panels are switched off, not deleted, and come back with "Put it back". The tray icons of your apps sit on a small panel at the top: right-click the first button of the strip on the bottom right to show it
 - Cinnamon shows the notification pop-ups, glassbar collects them on its card
@@ -106,7 +123,7 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 | Super+Z | Tiles: pick a place for the window |
 | Super+Shift+Z | Tile all windows |
 | Super+S | Saved layouts: keep the open apps and their places, bring them back with one click |
-| Space, in Thunar | Quick look at a file. Works after the next login. In Nemo: right-click, "Quick look" |
+| Space, in Thunar | Quick look at a file. Works after the next login. In other file managers: right-click, "Quick look" |
 | Super+Left, Super+Right | Half of the screen |
 | Alt+Tab | Switch apps, with live previews |
 | Alt+` | Windows of the same app |
@@ -119,7 +136,7 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 - **Focus timer:** in the calendar card, or right-click a task
 - **Volume per app:** quick settings, the list button beside the volume
 - **Extras** in the settings: night light by the sun, lyrics, quick look, hot corners, top edge (rest the mouse there to see all windows and desktops)
-- **Notifications**: on XFCE glassbar shows them after you log out and in once. Right-click a pop-up to silence its app. Place and seconds are under Extras. If glassbar does not run, the XFCE program shows them
+- **Notifications**: on XFCE, MATE and LXQt glassbar shows them after you log out and in once. Right-click a pop-up to silence its app. Place and seconds are under Extras. If glassbar does not run, the program from before shows them
 - Recording needs `ffmpeg`; PDF pages in quick look need `poppler-utils`
 
 ## 9. Everyday help

@@ -204,12 +204,17 @@ class Keys(Popup):
     SETS = (('Glassbar', (('Super', 'Start menu'), ('Super Space', 'Search, also inside files'), ('Super V', 'Clipboard history'), ('Super .', 'Emoji'), ('Super N', 'Notifications'), ('Super A', 'Quick settings'), ('Super M', 'Memory, close heavy apps'), ('Super Shift M', 'Heat, slow an app down'), ('Super U', 'Screen time and data'), ('Super C', 'Timetable and exams'), ('Super 1 … 9', 'Open or switch to a dock app'), ('Super B', 'Backgrounds'), ('Super Shift B', 'Next background'), ('Super /', 'This list'))),
             ('Windows', (('Super Tab', 'All windows'), ('Alt Tab', 'Switch app'), ('Alt `', 'Next window of the same app'), ('Super Z', 'Tiles for the window in front'), ('Super Shift Z', 'Tile all windows'), ('Super S', 'Saved layouts'), ('Super ←  →', 'Half of the screen'), ('Super ↑', 'Full size'), ('Super ↓', 'Minimize'), ('Super D', 'Show the desktop'), ('Wheel on a dock icon', 'Go through its windows'), ('Middle-click a dock icon', 'New window'))),
             ('Apps and system', (('Super E', 'Files'), ('Super T', 'Terminal'), ('Super W', 'Browser'), ('Super R', 'Run a command'), ('Super P', 'Displays'), ('Super L', 'Lock'), ('Print', 'Picture, text or colour from the screen'), ('Super Shift R', 'Record the screen'), ('Super Shift F', 'Focus timer'), ('Super Shift S', 'Study mode'), ('Super H', 'Hold and speak instead of typing'), ('Super Shift V', 'Text shortcuts like ;mail'), ('Space', 'Look at a file in Thunar'))))
-    # Cinnamon's own keys, where they are others. None: it has none
-    CINNAMON = {'Super ↑': ('Super ↑', 'Upper half'), 'Super ↓': ('Super ↓', 'Lower half'), 'Super T': ('Ctrl Alt T', 'Terminal'), 'Super W': None, 'Super R': ('Alt F2', 'Run a command'), 'Super L': ('Ctrl Alt L', 'Lock'), 'Space': None}
+    # the desktops' own keys, where they are others. None: it has none
+    OWN = {'CINNAMON': {'Super ↑': ('Super ↑', 'Upper half'), 'Super ↓': ('Super ↓', 'Lower half'), 'Super T': ('Ctrl Alt T', 'Terminal'), 'Super W': None, 'Super R': ('Alt F2', 'Run a command'), 'Super L': ('Ctrl Alt L', 'Lock'), 'Space': None},
+        'GNOME': {'Super E': None, 'Super T': ('Ctrl Alt T', 'Terminal'), 'Super W': None, 'Super R': ('Alt F2', 'Run a command'), 'Super P': None, 'Super ↓': ('Super ↓', 'Normal size'), 'Space': None},
+        'KDE': {'Super T': ('Ctrl Alt T', 'Terminal'), 'Super W': None, 'Super R': ('Alt F2', 'Run a command'), 'Super ↑': ('Super ↑', 'Upper half'), 'Super ↓': ('Super ↓', 'Lower half'), 'Space': None},
+        'MATE': {'Super E': None, 'Super T': ('Ctrl Alt T', 'Terminal'), 'Super W': None, 'Super R': ('Alt F2', 'Run a command'), 'Super P': None, 'Super L': ('Ctrl Alt L', 'Lock'), 'Super ↑': None, 'Super ↓': None, 'Super D': ('Ctrl Alt D', 'Show the desktop'), 'Space': None},
+        'LXQT': {'Super T': ('Ctrl Alt T', 'Terminal'), 'Super W': None, 'Super R': ('Alt F2', 'Run a command'), 'Super P': None, 'Super ↑': None, 'Super ↓': None, 'Super L': ('Ctrl Alt L', 'Lock'), 'Space': None}}
+    OWN['BUDGIE'] = OWN['GNOME']
     def __init__(self, shell):
         super().__init__(shell); cols = box(False, 34)
         for t, ks in self.SETS:
-            if desk.CINNAMON: ks = [x for k in ks if (x := self.CINNAMON.get(k[0], k))]
+            if desk.KIND in self.OWN: ks = [x for k in ks if (x := self.OWN[desk.KIND].get(k[0], k))]
             g = Gtk.Grid(row_spacing=9, column_spacing=14)
             for n, (k, d) in enumerate(ks):
                 caps = box(False, 4, *(cls(label(c, 'small', x=.5, ell=False), 'cap') for c in (k.split() if k.split()[0] in ('Super', 'Alt', 'Ctrl', 'Print') and '…' not in k else [k] if '…' not in k else ['Super', '1 … 9']))); g.attach(caps, 0, n, 1, 1); g.attach(label(d, 'dim', ell=False), 1, n, 1, 1)
