@@ -1,5 +1,6 @@
 """Night light that follows the sun, and hot corners. Loaded by glassbar.py."""
 import datetime as dt, math, re, time
+import desk
 from gi.repository import GLib
 from __main__ import cfg, save_cfg, bg, sh, spawn, screen_size
 
@@ -67,5 +68,5 @@ class Corners:
         s = self.shell; a = s.scr.get_active_window()
         if not what or s.shots.top or s.shots.rec or s.menu or (a and a.is_fullscreen()): return
         if what == 'desktop': s.scr.toggle_showing_desktop(not s.scr.get_showing_desktop())
-        elif what == 'lock': spawn('xflock4')
+        elif what == 'lock': spawn(*desk.LOCK)
         else: s.activate_action(what, None)

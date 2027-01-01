@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""glassbar: dock, start menu, search and quick settings for XFCE on X11.
+"""glassbar: dock, start menu, search and quick settings for XFCE and Cinnamon on X11.
 Drive it with: gapplication action org.glassbar.Shell start|search|quick|calendar|battery|clipboard|emoji|notifications|keys|app1..app9|next|previous|window|quit"""
 import math, gi, calendar, datetime, json, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request
 gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0'); gi.require_version('GdkX11', '3.0'); gi.require_version('Wnck', '3.0'); gi.require_version('PangoCairo', '1.0')
@@ -7,6 +7,7 @@ from gi.repository import Gtk, Gdk, GdkX11, GdkPixbuf, Gio, GLib, Pango, Wnck
 import cairo, numpy as np
 sys.dont_write_bytecode = True
 from PIL import Image, ImageFilter
+import desk
 
 HOME = os.path.expanduser('~')
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -51,6 +52,7 @@ DEFAULT = {
     "pinned": ["firefox-esr", "firefox", "org.mozilla.firefox", "firefox_firefox", "google-chrome", "chromium", "brave-browser", "thunar", "xfce4-terminal", "org.xfce.terminal", "qterminal", "code", "telegram-desktop",
                "org.telegram.desktop", "spotify", "vlc", "libreoffice-writer", "gimp", "org.xfce.mousepad", "org.xfce.ristretto", "org.xfce.Parole", "xfce4-taskmanager", "xfce-settings-manager", "glassbar-settings"],
 }
+for k in ('dock', 'pinned'): DEFAULT[k] = desk.apps(DEFAULT[k])
 cfg = dict(DEFAULT)
 try:
     with open(CFG) as f: cfg.update(json.load(f))
@@ -393,8 +395,8 @@ class Start(Popup):
         av.connect('draw', draw); av.set_valign(Gtk.Align.CENTER)
         me = btn(box(False, 10, av, label(GLib.get_real_name() if GLib.get_real_name() not in ('', 'Unknown') else GLib.get_user_name(), 'h')), lambda: shell.open_settings('you'), tip='Change your picture and the look of the desktop'); head.pack_start(me, False, False, 0); head.pack_start(Gtk.Box(), True, True, 0)
         def go(*c): return lambda: (self.close_(), spawn(*c))
-        head.pack_start(btn(sym('emblem-system'), go('xfce4-settings-manager'), tip='Settings'), False, False, 0)
-        head.pack_start(btn(sym('system-shutdown'), go('xfce4-session-logout'), tip='Power'), False, False, 0)
+        head.pack_start(btn(sym('emblem-system'), go(*desk.SETTINGS), tip='Settings'), False, False, 0)
+        head.pack_start(btn(sym('system-shutdown'), go(*desk.LOGOUT), tip='Power'), False, False, 0)
         self.body = pad(box(True, 0), 14, 18, 14, 18); self.body.set_size_request(444, 500)
         self.add(box(True, 0, head, cls(Gtk.Box(), 'line'), self.body))
     def load_face(self):
@@ -588,9 +590,9 @@ class Quick(Card):
         self.night_on = cfg['night']; self.kb = None; row = box(False, 0); self.tg = {}; known = lambda f: lambda: self.d and f()
         def later(*c): self.close_(); GLib.timeout_add(300, lambda: spawn(*c) and False)   # card must be gone from the picture
         for t in (('night', 'night-light', 'Night light', self.t_night), ('awake', 'weather-clear', 'Keep awake', known(self.t_awake)),
-                ('perf', 'power-profile-performance', 'Performance mode', known(self.t_perf)), ('lock', 'system-lock-screen', 'Lock', lambda: self.out('xflock4')), ('dnd', 'notifications', 'Do not disturb', known(self.t_dnd)),
-                ('air', 'airplane-mode', 'Airplane mode', known(self.t_air)), ('keys', 'input-keyboard', 'On-screen keyboard', self.t_keys), ('disp', 'video-display', 'Displays', lambda: self.out('xfce4-display-settings', '--minimal')), None,
-                ('eq', 'multimedia-equalizer', 'Sound effects', lambda: self.out('easyeffects')), ('shot', 'edit-cut', 'Screenshot', lambda: (self.close_(), GLib.timeout_add(300, lambda: shell.shots.start() and False))), ('set', 'emblem-system', 'Settings', lambda: self.out('xfce4-settings-manager'))):
+                ('perf', 'power-profile-performance', 'Performance mode', known(self.t_perf)), ('lock', 'system-lock-screen', 'Lock', lambda: self.out(*desk.LOCK)), ('dnd', 'notifications', 'Do not disturb', known(self.t_dnd)),
+                ('air', 'airplane-mode', 'Airplane mode', known(self.t_air)), ('keys', 'input-keyboard', 'On-screen keyboard', self.t_keys), ('disp', 'video-display', 'Displays', lambda: self.out(*desk.DISPLAYS)), None,
+                ('eq', 'multimedia-equalizer', 'Sound effects', lambda: self.out('easyeffects')), ('shot', 'edit-cut', 'Screenshot', lambda: (self.close_(), GLib.timeout_add(300, lambda: shell.shots.start() and False))), ('set', 'emblem-system', 'Settings', lambda: self.out(*desk.SETTINGS))):
             if not t: g = Gtk.Box(); g.set_size_request(8, -1); row.pack_start(g, False, False, 0); continue
             k, ic, tip, cb = t; self.tg[k] = btn(sym(ic, 13), cb, 'round', 'tiny', tip=tip); row.pack_start(self.tg[k], True, False, 0)
         b.pack_start(pad(row, 2), False, False, 0); self.add(b)
@@ -621,15 +623,15 @@ class Quick(Card):
         """The state of everything on the card. All questions go out at the same time, so it takes as long as the slowest and not as long as all together."""
         from concurrent.futures import ThreadPoolExecutor
         ask = dict(dev=('nmcli', '-t', '-f', 'TYPE,STATE,CONNECTION', 'device'), radio=('nmcli', 'radio', 'wifi'), vol=('pactl', 'get-sink-volume', '@DEFAULT_SINK@'), mute=('pactl', 'get-sink-mute', '@DEFAULT_SINK@'),
-            mic=('pactl', 'get-source-mute', '@DEFAULT_SOURCE@'), sink=('pactl', 'get-default-sink'), sinks=('pactl', 'list', 'sinks'), dnd=('xfconf-query', '-c', 'xfce4-notifyd', '-p', '/do-not-disturb'), awake=('xfconf-query', '-c', 'xfce4-power-manager', '-p', '/xfce4-power-manager/presentation-mode'))
-        with ThreadPoolExecutor(8) as ex: f = {k: ex.submit(sh, *c) for k, c in ask.items()}; perf, media, blue = ex.submit(profile), ex.submit(self.read_media), ex.submit(self.near.devices); o = {k: v.result() for k, v in f.items()}
+            mic=('pactl', 'get-source-mute', '@DEFAULT_SOURCE@'), sink=('pactl', 'get-default-sink'), sinks=('pactl', 'list', 'sinks'))
+        with ThreadPoolExecutor(8) as ex: f = {k: ex.submit(sh, *c) for k, c in ask.items()}; dnd, awake, perf, media, blue = ex.submit(desk.quiet), ex.submit(desk.awake), ex.submit(profile), ex.submit(self.read_media), ex.submit(self.near.devices); o = {k: v.result() for k, v in f.items()}
         self.tick += 1; d = {'bri': None}; dev = [l.split(':') for l in o['dev'].splitlines()]; d['radio'] = o['radio'].strip() == 'enabled'
         d['wifi'] = next((x[2] for x in dev if x[0] == 'wifi' and x[1] == 'connected'), None); d['eth'] = any(x[0] == 'ethernet' and x[1] == 'connected' for x in dev)
         blue = blue.result(); d['bt'] = blue['on']; d['btdev'] = [self.near.said(x) for x in blue['devs'] if x['on']]
         v = re.search(r'(\d+)%', o['vol']); d['vol'] = int(v[1]) if v else 0; d['mute'] = 'yes' in o['mute']; d['mic'] = 'no' in o['mic']; name = o['sink'].strip(); blk = o['sinks'].split('Name: ' + name, 1)[-1].split('\nSink #')[0]
         d['sink'] = (re.search(r'Description: (.+)', blk) or [0, name])[1]; d['max'] = 150 if 'Active Port: analog-output-speaker' in blk else 100
         if self.bl: d['bri'] = round(100*int(open(self.bl + '/brightness').read())/int(open(self.bl + '/max_brightness').read()))
-        d['perf'] = perf.result() == 'performance'; d['dnd'] = 'true' in o['dnd']; d['awake'] = 'true' in o['awake']; d['media'] = media.result()
+        d['perf'] = perf.result() == 'performance'; d['dnd'] = dnd.result(); d['awake'] = awake.result(); d['media'] = media.result()
         if self.tick % 4 == 1: self.cells = sys.modules['phone'].phones()
         d['phone'] = self.cells; return d
     def call(self, name, path, iface, meth, args=None): return Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(name, path, iface, meth, args, None, Gio.DBusCallFlags.NONE, 700, None).unpack()
@@ -778,9 +780,8 @@ class Quick(Card):
         try: self.kb = subprocess.Popen(['onboard'], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError: return
         self.said('keys', True, 'On-screen keyboard'); self.close_()
-    def xf(self, ch, p, v): self.do(('xfconf-query', '-c', ch, '-p', p, '-n', '-t', 'bool', '-s', 'true' if v else 'false'))
-    def t_dnd(self): cfg['quiet_until'] = None; self.said('dnd', not self.d['dnd'], 'Do not disturb'); self.xf('xfce4-notifyd', '/do-not-disturb', not self.d['dnd'])
-    def t_awake(self): self.said('awake', not self.d['awake'], 'Keep awake'); self.xf('xfce4-power-manager', '/xfce4-power-manager/presentation-mode', not self.d['awake'])
+    def t_dnd(self): cfg['quiet_until'] = None; on = not self.d['dnd']; self.said('dnd', on, 'Do not disturb'); self.act(lambda: desk.set_quiet(on))
+    def t_awake(self): on = not self.d['awake']; self.said('awake', on, 'Keep awake'); self.act(lambda: desk.set_awake(on))
     def t_perf(self): cfg['saver_from'] = None; self.said('perf', not self.d['perf'], 'Performance mode'); self.do(('powerprofilesctl', 'set', 'balanced' if self.d['perf'] else 'performance'))
     def t_air(self): off = self.d['radio'] or self.d['bt']; self.said('air', off, 'Airplane mode'); self.do(('nmcli', 'radio', 'wifi', 'off' if off else 'on'), ('bluetoothctl', 'power', 'off' if off else 'on'))
 
@@ -871,7 +872,7 @@ class Battery(Card):
             v = self.info[k] = label('', x=1, ell=False); l = box(False, 8); l.pack_start(label(k, 'dim'), True, True, 0); l.pack_start(v, False, False, 0); g.pack_start(l, False, False, 0)
         b.pack_start(cls(g, 'card'), False, False, 0)
         import care; self.lim = care.limit_row(shell); b.pack_start(self.lim, False, False, 0)
-        b.pack_start(btn(label('Power settings', x=.5), lambda: (self.close_(), spawn('xfce4-power-manager-settings')), 'pill'), False, False, 0); self.add(b)
+        b.pack_start(btn(label('Power settings', x=.5), lambda: (self.close_(), spawn(*desk.POWER)), 'pill'), False, False, 0); self.add(b)
     def refresh(self): self.read(); self.modes(); self.lim.read(); GLib.timeout_add(2000, lambda: self.get_visible() and (self.read() or True))
     def num(self, *names):
         for n in names:
@@ -1232,6 +1233,35 @@ class Tray:
         if self.away > 4 and not self.shell.menu_grab(): self.set(False)
         return self.on
 
+class PanelTray(Tray):
+    """The same on Cinnamon. Its panels are no windows, so the settings show and hide the one that cinnamon.py made, at the top of the screen."""
+    KEYS = ('panels-show-delay', '0', '2000000000'), ('panels-autohide', 'false', 'true')   # shown, hidden. The delay first, it counts from the moment the other one changes
+    def __init__(self, shell): super().__init__(shell); self.set_ = Gio.Settings.new('org.cinnamon'); self.seen = False; self.lay()
+    def find(self): pass
+    def id(self):
+        try:
+            with open(HERE + '/backup/cinnamon.json') as f: n = str(json.load(f)['panel'])
+        except (OSError, ValueError, KeyError): return None
+        return n if any(p.split(':')[0] == n for p in self.set_.get_strv('panels-enabled')) else None
+    def lay(self):
+        n = self.id()
+        for key, shown, hidden in self.KEYS if n else ():
+            old = self.set_.get_strv(key); new = [v for v in old if v.split(':')[0] != n] + [f'{n}:{shown if self.on else hidden}']
+            if sorted(new) != sorted(old): self.set_.set_strv(key, new)
+        Gio.Settings.sync()
+    def hovered(self): X, Y, W, H = screen_size(); x, y = pointer(); return self.on and X <= x < X + W and Y <= y < Y + 40
+    def set(self, on):
+        if on == self.on or (on and not self.id()): return
+        self.on = on; self.away = 0; self.seen = False; self.lay(); self.shell.status.mark(); self.shell.bars_update()
+        if on:
+            for p in self.shell.popups: p.close_()
+            GLib.timeout_add(300, self.watch)
+    def watch(self):   # it is far from the ^ button: time to get there first, then it closes like the other one
+        if self.hovered(): self.seen = True; self.away = 0
+        else: self.away += 1
+        if self.away > (4 if self.seen else 25) and not self.shell.menu_grab(): self.set(False)
+        return self.on
+
 class Status(Bar):
     """Bottom right strip: ^, VPN, network, volume, battery, clock, notifications."""
     W = 360
@@ -1297,7 +1327,7 @@ class Status(Bar):
     def listen(self):
         """Volume changes arrive as events, so nothing polls."""
         def read(): v = re.search(r'(\d+)%', sh('pactl', 'get-sink-volume', '@DEFAULT_SINK@')); m = 'yes' in sh('pactl', 'get-sink-mute', '@DEFAULT_SINK@'); GLib.idle_add(lambda: self.volume(int(v[1]) if v else 0, m) and False)
-        dnd = 'true' in sh('xfconf-query', '-c', 'xfce4-notifyd', '-p', '/do-not-disturb'); GLib.idle_add(lambda: self.quiet(dnd) and False)
+        dnd = desk.quiet(); GLib.idle_add(lambda: self.quiet(dnd) and False)
         while True:
             read()
             try:
@@ -1461,7 +1491,7 @@ class Dock(Bar):
         for c in self.tail.get_children(): c.destroy()
         for k in cfg['places']:
             if k not in self.PLACES: continue
-            ic, tip, uri = self.PLACES[k]; b = btn(app_img(Gio.ThemedIcon.new(ic), 30), None, 'dockbtn', tip=tip); b.key = k; b.big = lambda ic=ic: app_img(Gio.ThemedIcon.new(ic), Lifted.PX); b.connect('clicked', lambda w, u=uri: w.drag or (self.shell.close_cards(), spawn('thunar', u()))); draggable(b, self.tail, self, self.dropped_place)
+            ic, tip, uri = self.PLACES[k]; b = btn(app_img(Gio.ThemedIcon.new(ic), 30), None, 'dockbtn', tip=tip); b.key = k; b.big = lambda ic=ic: app_img(Gio.ThemedIcon.new(ic), Lifted.PX); b.connect('clicked', lambda w, u=uri: w.drag or (self.shell.close_cards(), spawn(desk.FILES, u()))); draggable(b, self.tail, self, self.dropped_place)
             b.connect('button-press-event', lambda w, e, k=k: e.button == 3 and (self.place_menu(w, e, k) or True)); self.tail.pack_start(b, False, False, 0)
         self.tail.show_all(); on = bool(self.tail.get_children()); self.sep.set_no_show_all(not on); self.sep.set_visible(on); self.resize(1, 1)
     def set_place(self, k, on): cfg['places'] = [p for p in cfg['places'] if p != k] + [k]*on; save_cfg(); self.places()
@@ -1517,7 +1547,7 @@ class Shell(Gtk.Application):
         for n, f in (('settings', lambda: self.dock and self.open_settings()), ('start', lambda: self.start.toggle()), ('search', lambda: self.search.toggle()), ('quick', lambda: self.quick.toggle()), ('calendar', lambda: self.cal.toggle()), ('battery', lambda: self.power.toggle()), ('clipboard', lambda: self.clips.toggle()), ('emoji', lambda: self.emoji.toggle()), ('notifications', lambda: self.toggle_from(self.notes)), ('keys', lambda: self.keys.toggle()), ('tiles', lambda: self.tiles.toggle()), ('tileall', lambda: self.tiler.all()), ('backgrounds', lambda: self.papers.toggle()), ('nextbackground', lambda: self.walls.step()), ('overview', lambda: self.over.toggle()), ('shot', lambda: self.shots.start()), ('record', lambda: self.shots.start(True)), ('focus', lambda: self.agenda.focus.toggle()), ('layouts', lambda: self.layouts.toggle()), ('memory', lambda: self.toggle_from(self.mem)), ('phone', lambda: self.toggle_from(self.phone)), ('timetable', lambda: self.table.toggle()), ('left', lambda: self.tiler.side(0)), ('right', lambda: self.tiler.side(1)), *((f'app{i}', lambda i=i: self.dock.nth(i)) for i in range(1, 10)), ('next', lambda: self.switch.step(1)), ('previous', lambda: self.switch.step(-1)), ('window', lambda: self.switch.same_app()), ('quit', self.leave)):
             a = Gio.SimpleAction.new(n, None); a.connect('activate', lambda *_, f=f: f()); self.add_action(a)
     def do_open(self, files, n, hint):
-        """Space on a file in Thunar lands here."""
+        """Quick look from the file manager lands here."""
         if self.dock: self.look.show_files([f.get_path() for f in files if f.get_path()])
     def leave(self):
         p = getattr(self.status, 'sub', None); p and p.terminate(); self.shots.rec and self.shots.rec.stop(); self.notes.end(); self.tray.on = True; self.tray.lay(); Gdk.Display.get_default().sync(); self.quit()
@@ -1534,22 +1564,22 @@ class Shell(Gtk.Application):
         p = self.css = Gtk.CssProvider(); p.load_from_data(css()); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)   # above ~/.config/gtk-3.0/gtk.css
         Gtk.Settings.get_default().set_property('gtk-application-prefer-dark-theme', True)
         self.set_icons()
-        self.apps = Apps(); self.start, self.search, self.quick, self.cal, self.power = Start(self), Search(self), Quick(self), Calendar(self), Battery(self); import extras, tiles, walls, overview, shots, agenda, quicklook, ambient, layouts, notes, care, classes, phone; self.shots = shots.Shots(self); self.papers = walls.Papers(self); self.tiles, self.fill = tiles.Tiles(self), tiles.Fill(self); self.clips, self.emoji, self.notes, self.keys = extras.Clips(self), extras.Emoji(self), notes.Notes(self), extras.Keys(self); self.mem, self.phone, self.table = care.Memory(self), phone.Phone(self), classes.Table(self); self.cards = (self.quick, self.cal, self.power, self.notes, self.mem, self.phone); self.popups = (self.mem, self.phone, self.table, self.start, self.search, self.quick, self.cal, self.power, self.clips, self.emoji, self.notes, self.keys, self.tiles, self.fill, self.papers); self.peek = Peek(self); self.dock, self.left = Dock(self), Left(self); self.osd = Level(); self.tray = Tray(self); self.status = Status(self); self.status.connect('size-allocate', lambda *_: self.dock.lay()); self.status.watch_light(); self.quick.night_on and bg(lambda: [sh(*c) for c in self.quick.gamma()]); self.bars = [self.dock, self.left, self.status]
+        self.apps = Apps(); self.start, self.search, self.quick, self.cal, self.power = Start(self), Search(self), Quick(self), Calendar(self), Battery(self); import extras, tiles, walls, overview, shots, agenda, quicklook, ambient, layouts, notes, care, classes, phone; self.shots = shots.Shots(self); self.papers = walls.Papers(self); self.tiles, self.fill = tiles.Tiles(self), tiles.Fill(self); self.clips, self.emoji, self.notes, self.keys = extras.Clips(self), extras.Emoji(self), notes.Notes(self), extras.Keys(self); self.mem, self.phone, self.table = care.Memory(self), phone.Phone(self), classes.Table(self); self.cards = (self.quick, self.cal, self.power, self.notes, self.mem, self.phone); self.popups = (self.mem, self.phone, self.table, self.start, self.search, self.quick, self.cal, self.power, self.clips, self.emoji, self.notes, self.keys, self.tiles, self.fill, self.papers); self.peek = Peek(self); self.dock, self.left = Dock(self), Left(self); self.osd = Level(); self.tray = (PanelTray if desk.CINNAMON else Tray)(self); self.status = Status(self); self.status.connect('size-allocate', lambda *_: self.dock.lay()); self.status.watch_light(); self.quick.night_on and bg(lambda: [sh(*c) for c in self.quick.gamma()]); self.bars = [self.dock, self.left, self.status]
         for w in (*self.popups, *self.bars, self.peek): self.add_window(w)
         s = self.scr = Wnck.Screen.get_default(); s.force_update(); self.over = overview.Overview(self); self.look = quicklook.Look(self); self.dock.sync()
         [b.show_all() for b in self.bars]; self.tray.find()
         for g in ('active-window-changed', 'active-workspace-changed', 'window-closed'): s.connect(g, lambda *_: self.changed())
         self.switch = Switcher(self); self.tiler = tiles.Tiler(self); self.layouts = layouts.Layouts(self); self.popups += (self.over, self.look, self.layouts); [self.add_window(p) for p in self.popups[-3:]]; self.corners = ambient.Corners(self); self.sun = ambient.Sun(self)
         try: quicklook.hook(cfg['look'])
-        except OSError as e: print('no quick look in Thunar:', e, file=sys.stderr)
+        except OSError as e: print('no quick look:', e, file=sys.stderr)
         s.connect('window-opened', lambda _, w: (self.watch(w), self.changed())); [self.watch(w) for w in s.get_windows()]
         self.care = care.Care(self); self.agenda = agenda.Agenda(self); self.cal.join(self.agenda); import widgets; self.desk = widgets.Desk(self); self.follow(); self.walls = walls.Walls(self); GLib.timeout_add(2500, lambda: self.quick.poll() or self.warm()); GLib.timeout_add_seconds(90, lambda: trim() or True)
-        self.paper_file = Gio.File.new_for_path(GLib.get_user_config_dir() + '/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml').monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None); self.paper_wait = 0
+        self.paper_wait = 0
         def moved(*_):
             if self.paper_wait: GLib.source_remove(self.paper_wait)
             def now(): self.paper_wait = 0; return self.new_paper()
             self.paper_wait = GLib.timeout_add(400, now)
-        self.paper_file.connect('changed', moved)
+        self.paper_file = desk.watch_wallpaper(moved)
         self.apps.mon.connect_after('changed', lambda *_: self.dock.rebuild()); Gdk.Screen.get_default().connect('size-changed', lambda *_: [b.lay() for b in self.bars]); self.later_update(300)
     def warm(self):
         """Draw every card once, invisible and out of reach, while nobody waits. The first drawing loads all icons and would take a third of a second."""

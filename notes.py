@@ -3,6 +3,7 @@ glassbar answers org.freedesktop.Notifications itself. While another program hol
 import datetime as dt, html, json, math, os, re, subprocess, threading, time
 import cairo
 from gi.repository import Gtk, Gdk, GdkPixbuf, GdkX11, Gio, GLib, Pango
+import desk
 from __main__ import Glass, Card, Scene, cfg, save_cfg, cls, label, box, sym, btn, pad, app_img, ago, bg, sh, spawn, rounded, screen_size, HOME
 
 NAME, PATH = 'org.freedesktop.Notifications', '/org/freedesktop/Notifications'
@@ -214,7 +215,7 @@ class Pop:
     def menu(self, n, e, at):
         m = Gtk.Menu(); g = n.group(); off = g in cfg['hush']
         def flip(_): cfg['hush'] = [k for k in cfg['hush'] if k != g] if off else cfg['hush'] + [g]; save_cfg()
-        for t, f in ((f"{'Show' if off else 'No'} pop-ups from {n.who}", flip), ('Dismiss', lambda _: self.drop(n)), ('Notification settings', lambda _: GLib.timeout_add(150, lambda: self.shell.open_settings('extra') and False))): i = Gtk.MenuItem(label=t); i.connect('activate', f); m.append(i)
+        for t, f in (*(() if desk.CINNAMON else ((f"{'Show' if off else 'No'} pop-ups from {n.who}", flip),)), ('Dismiss', lambda _: self.drop(n)), ('Notification settings', lambda _: GLib.timeout_add(150, lambda: self.shell.open_settings('extra') and False))): i = Gtk.MenuItem(label=t); i.connect('activate', f); m.append(i)
         if isinstance(at, Toast):
             self.menu_on = True; self.open = m; m.connect('deactivate', lambda *_: setattr(self, 'menu_on', False)); m.attach_to_widget(self.shell.left); m.show_all(); m.popup_at_pointer(e)
         else: at.pop_menu(m, e)
@@ -271,7 +272,7 @@ class Notes(Card):
     def close_(self): super().close_(); self.fresh = set()
     # ---- do not disturb
     def set_quiet(self, on, until=None):
-        cfg['quiet_until'] = until; save_cfg(); self.shell.status.quiet(on); self.mode(); bg(lambda: sh('xfconf-query', '-c', 'xfce4-notifyd', '-p', '/do-not-disturb', '-n', '-t', 'bool', '-s', 'true' if on else 'false'))
+        cfg['quiet_until'] = until; save_cfg(); self.shell.status.quiet(on); self.mode(); bg(lambda: desk.set_quiet(on))
     def quiet(self): self.set_quiet(not self.shell.status.muted)
     def mode(self):
         on = self.shell.status.muted; c = self.dnd.get_style_context(); (c.add_class if on else c.remove_class)('on'); self.dnd.set_tooltip_text('Do not disturb is on' if on else 'Do not disturb'); u = cfg['quiet_until']; t = u and dt.datetime.fromtimestamp(u); self.strip.set_visible(on); f = self.shell.agenda.focus

@@ -6,7 +6,7 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib, Pango, PangoCairo, Wnc
 import cairo, numpy as np
 from PIL import Image, ImageFilter
 from __main__ import Glass, Popup, cfg, save_cfg, Scene, cls, label, box, sym, btn, pad, bg, sh, spawn, screen_size, rounded, app_img, launch, GLib, HERE, day_dot
-import agenda, lyrics
+import agenda, desk, lyrics
 
 ACC = tuple(int(cfg['accent'][i:i+2], 16)/255 for i in (1, 3, 5)); GAP = 16; SIDE = 32; W = int(max(270, min(420, screen_size()[2]*.22)))   # one card. A column of them left and right, the clock between
 CONF = os.path.join(GLib.get_user_config_dir(), 'glassbar')
@@ -469,8 +469,7 @@ class Desk:
             if w.key in c['on']: self.add(w)
         GLib.timeout_add(2000, self.tick)
     def paper(self):
-        out = sh('xfconf-query', '-c', 'xfce4-desktop', '-lv'); on = [l.split()[0] for l in sorted(sh('xrandr', '--current').splitlines(), key=lambda l: ' primary ' not in l) if ' connected ' in l]; ws = {l.split()[0]: l.split(None, 1)[1].strip() for l in out.splitlines() if 'workspace0/last-image' in l and len(l.split()) > 1}
-        p = next((ws[k] for m in on for k in ws if f'/monitor{m}/' in k), HERE + '/wallpaper.png')   # what xfdesktop shows on the main screen
+        p = desk.wallpaper() or HERE + '/wallpaper.png'
         try: im = Image.open(p).convert('RGB')
         except OSError: return
         X, Y, SW, SH = screen_size()

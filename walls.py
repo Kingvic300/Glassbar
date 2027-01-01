@@ -3,7 +3,7 @@ import os, random, subprocess, sys, time
 import cairo
 from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
 from __main__ import Popup, cfg, save_cfg, cls, label, box, sym, btn, pad, bg, rounded, HERE
-import pics
+import desk, pics
 
 EVERY = ((0, 'Off'), (15, '15 min'), (30, '30 min'), (60, '1 hour'), (1440, 'Daily'))
 
@@ -35,10 +35,7 @@ class Walls:
         def end(_):
             self.busy = False; self.want = None; self.shell.settings and self.shell.settings.wall_thumb(); done and done()
         bg(work, end)
-    def show(self, p):
-        q = ['xfconf-query', '-c', 'xfce4-desktop']; run = lambda *a: subprocess.run(a, capture_output=True, text=True).stdout; old = run(*q, '-l').split(); on = [l.split()[0] for l in run('xrandr', '--current').splitlines() if ' connected ' in l]
-        for k in sorted({k for k in old if k.endswith('/last-image')} | {f'/backdrop/screen0/monitor{m}/workspace{n}/last-image' for m in on for n in range(4)}):
-            run(*q, '-p', k, '-n', '-t', 'string', '-s', p); run(*q, '-p', k.replace('last-image', 'image-style'), '-n', '-t', 'int', '-s', '5')
+    def show(self, p): desk.set_wallpaper(p)
     def step(self, n=1):
         l = self.all(); at = self.now()
         if len(l) < 2: return

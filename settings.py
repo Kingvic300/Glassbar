@@ -4,7 +4,7 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib, Pango
 import cairo
 from PIL import Image
 from __main__ import Glass, cfg, save_cfg, cls, label, box, sym, btn, pad, app_img, rounded, spawn, logo_file, HERE, HOME, screen_size
-import pics, conf
+import pics, conf, desk
 
 SW = ('#dd9ae6', '#a99bf5', '#7db4ff', '#5fd6d0', '#7fd99a', '#f2c661', '#ff9d6b', '#ff8a9a', '#e8e8ea')
 THEME = '/usr/share/sddm/themes/glassbar'
@@ -215,7 +215,7 @@ class Settings(Glass):
         import ambient, notes, quicklook; mins = lambda l: [(n, f'{n} minutes') for n in l]; put = lambda k: lambda v: cfg.update({k: v}); s = self.shell
         def look(on):
             cfg['look'] = on; save_cfg()
-            try: quicklook.hook(on); self.say('Works from the next login, when Thunar starts again.' if on else 'Off from the next login.', 'good')
+            try: quicklook.hook(on); self.say(('In the right-click menu of a file in Nemo.' if on else 'Gone from the menu.') if desk.CINNAMON else 'Works from the next login, when Thunar starts again.' if on else 'Off from the next login.', 'good')
             except OSError as e: self.say(f'That did not work: {e}', 'err')
         def put2(k):
             def f(on): cfg[k] = on; save_cfg()
@@ -229,8 +229,8 @@ class Settings(Glass):
         def corner(c): return lambda v: (cfg['corners'].update({c: v}), s.corners.lay())
         for i, (c, n) in enumerate(ambient.CORNERS): r = cls(box(False, 8), 'bar'); r.pack_start(label(n), True, True, 0); r.pack_start(self.choice(ambient.DOES, cfg['corners'].get(c), corner(c)), False, False, 0); g.attach(r, i % 2, i//2, 1, 1)
         r = cls(box(False, 8), 'bar'); r.pack_start(label('Top edge, rest the mouse there'), True, True, 0); r.pack_start(self.choice(ambient.DOES, cfg['corners'].get('t'), corner('t')), False, False, 0); g.attach(r, 0, 2, 2, 1)
-        return box(True, 10, label('Extras', 'title'), self.row('Night light by the sun', self.sun_t, self.sun_sw), self.row('Lyrics on the music card', 'Follows the song. Sends song and artist to lrclib.net.', self.lyr_sw), self.row('Quick look', 'Press Space on a file in Thunar', self.look_sw),
-            self.row('Focus timer', 'Do not disturb is on while you work', self.choice(mins((15, 20, 25, 30, 45, 50, 60, 90)), cfg['focus'], put('focus')), label('break', 'dim', 'small', ell=False), self.choice(mins((3, 5, 10, 15)), cfg['pause'], put('pause'))), self.row('Notifications', 'Where they pop up, and for how long. Right-click one to silence its app.', self.choice(notes.PLACES, cfg['note_at'], put('note_at')), self.choice([(n, f'{n} seconds') for n in (3, 6, 10, 15)], cfg['note_for'], put('note_for'))), self.row('Battery care', 'A word at 20% and 10%, and saver mode until you plug in', self.switch(cfg['care'], put2('care'))), self.row('Memory warning', 'Tells you before the PC gets slow. Click the System widget to see all apps.', self.switch(cfg['mem_warn'], put2('mem_warn'))), self.row('Search inside files', 'Super+Space finds words in PDFs, documents and notes. The list stays on this PC.', self.switch(cfg['inside'], inside)), pad(box(True, 3, label('Hot corners and top edge', 'h'), text('Push the mouse all the way in', 'dim', 'small')), 8), g)
+        return box(True, 10, label('Extras', 'title'), self.row('Night light by the sun', self.sun_t, self.sun_sw), self.row('Lyrics on the music card', 'Follows the song. Sends song and artist to lrclib.net.', self.lyr_sw), self.row('Quick look', 'Right-click a file in Nemo, "Quick look"' if desk.CINNAMON else 'Press Space on a file in Thunar', self.look_sw),
+            self.row('Focus timer', 'Do not disturb is on while you work', self.choice(mins((15, 20, 25, 30, 45, 50, 60, 90)), cfg['focus'], put('focus')), label('break', 'dim', 'small', ell=False), self.choice(mins((3, 5, 10, 15)), cfg['pause'], put('pause'))), self.row('Notifications', 'Cinnamon shows the pop-ups, glassbar keeps them on its card', btn(label('Open', ell=False), lambda: spawn('cinnamon-settings', 'notifications'), 'pill')) if desk.CINNAMON else self.row('Notifications', 'Where they pop up, and for how long. Right-click one to silence its app.', self.choice(notes.PLACES, cfg['note_at'], put('note_at')), self.choice([(n, f'{n} seconds') for n in (3, 6, 10, 15)], cfg['note_for'], put('note_for'))), self.row('Battery care', 'A word at 20% and 10%, and saver mode until you plug in', self.switch(cfg['care'], put2('care'))), self.row('Memory warning', 'Tells you before the PC gets slow. Click the System widget to see all apps.', self.switch(cfg['mem_warn'], put2('mem_warn'))), self.row('Search inside files', 'Super+Space finds words in PDFs, documents and notes. The list stays on this PC.', self.switch(cfg['inside'], inside)), pad(box(True, 3, label('Hot corners and top edge', 'h'), text('Push the mouse all the way in', 'dim', 'small')), 8), g)
     def extra_state(self):
         a, b = self.shell.sun.times(); f = lambda t: t.strftime('%-I:%M ') + ('am' if t.hour < 12 else 'pm'); self.sun_t.set_text(f'Warm colours from {f(b)} to {f(a)}' + ('' if cfg['weather'] else '. Choose a city on the weather card for the real times.')); [self.set_switch(w, cfg[k]) for w, k in ((self.sun_sw, 'sun'), (self.look_sw, 'look'), (self.lyr_sw, 'lyrics'))]
 
@@ -252,7 +252,7 @@ class Settings(Glass):
                 self.do('One moment…', lambda: subprocess.run(['sh', HERE + '/lock/install.sh', *([] if on else ['--undo']), what], capture_output=True, text=True), done)
             return self.switch(False, f)
         self.lock_sw, self.ask_sw = part(self, 'lock'), part(self, 'ask'); self.kt = text('', 'dim', 'small'); self.kb = btn(label('Turn on', ell=False), lambda: self.do('Type your password when asked…', lambda: self.root('keyring'), lambda t: (self.login_state(), self.say(t, 'good'))), 'pill'); self.kr = self.row('Open saved passwords at login', self.kt, self.kb)
-        return box(True, 10, label('Login and lock', 'title'), self.row('Login screen', self.lt, self.lu, self.lgo), self.row('Lock screen', 'After sleep and when the PC sits idle', self.lock_sw), self.row('Password prompts', 'When an app needs your password or your saved passwords', self.ask_sw), self.kr)
+        return box(True, 10, label('Login and lock', 'title'), self.row('Login screen', self.lt, self.lu, self.lgo), *((self.row('Lock screen and password prompts', 'Cinnamon shows its own'),) if desk.CINNAMON else (self.row('Lock screen', 'After sleep and when the PC sits idle', self.lock_sw), self.row('Password prompts', 'When an app needs your password or your saved passwords', self.ask_sw))), self.kr)
     def login_state(self):
         d, on, ok = manager(), self.on_login(), self.sddm(); st = on and self.stale()
         self.lt.set_text('Up to date with your picture, colour and wallpaper.' if on and not st else 'Has an older picture, colour or wallpaper.' if st else 'Black glass, with your picture and wallpaper.' if ok else f'This PC logs in with {d or "something else"}. The look needs SDDM with Qt 6. Your picture still shows there if it supports pictures.')
@@ -265,7 +265,7 @@ class Settings(Glass):
     # ---- about
     def p_about(self):
         self.sure = 0; self.ut = text('', 'dim', 'small'); self.ul = label('Look now', ell=False); self.ub = btn(self.ul, self.update, 'pill'); fresh = self.switch(cfg['fresh'], lambda on: (cfg.update(fresh=on), save_cfg())); fresh.set_tooltip_text('Look once a day'); self.bl = label('Put it back', ell=False); self.bb = btn(self.bl, self.undo, 'pill'); k = btn(label('Show', ell=False), lambda: self.shell.keys.toggle(), 'pill')
-        return box(True, 10, label('This desktop', 'title'), self.row('Update', self.ut, fresh, self.ub), self.row('Backup', 'Settings, wallpapers, layouts, tasks, events and timetable in one file. It is private, keep it to yourself.', btn(label('Restore', ell=False), self.restore, 'pill'), btn(label('Save', ell=False), self.backup, 'pill')), self.row('Shortcuts', 'All keys on one card. Super + / opens it too.', k), self.row('System settings', 'Screen, sound, mouse, power', btn(label('Open', ell=False), lambda: spawn('xfce4-settings-manager'), 'pill')), self.row('My old desktop', 'Takes glassbar off and brings back the panel, shortcuts and look you had before it.', self.bb))
+        return box(True, 10, label('This desktop', 'title'), self.row('Update', self.ut, fresh, self.ub), self.row('Backup', 'Settings, wallpapers, layouts, tasks, events and timetable in one file. It is private, keep it to yourself.', btn(label('Restore', ell=False), self.restore, 'pill'), btn(label('Save', ell=False), self.backup, 'pill')), self.row('Shortcuts', 'All keys on one card. Super + / opens it too.', k), self.row('System settings', 'Screen, sound, mouse, power', btn(label('Open', ell=False), lambda: spawn(*desk.SETTINGS), 'pill')), self.row('My old desktop', 'Takes glassbar off and brings back the panel, shortcuts and look you had before it.', self.bb))
     def about_state(self):
         import update; n = self.shell.newer; self.ut.set_text(f'Version {update.here()}. ' + (f'Version {n} is ready.' if n else 'Looks at GitHub once a day.' if cfg['fresh'] else 'Looks only when you ask.')); self.ul.set_text('Update' if n else 'Look now')
         c = self.ub.get_style_context(); (c.add_class if n else c.remove_class)('main')

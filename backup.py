@@ -48,14 +48,11 @@ def load(f):
 
 def back(f):
     """Restore, after keeping what is there now in backup/before-restore.glassbar."""
-    import subprocess, sys
+    import subprocess, sys, desk
     os.makedirs(HERE + '/backup', exist_ok=True); save(HERE + '/backup/before-restore.glassbar'); n = load(f)
     try: p = json.load(open(CONF + '/config.json')).get('wallpaper')
     except (OSError, ValueError, AttributeError): p = None
-    p = p if p and os.path.exists(p) else HERE + '/wallpaper.png'; q = ['xfconf-query', '-c', 'xfce4-desktop']
-    try:
-        for k in subprocess.run([*q, '-l'], capture_output=True, text=True).stdout.split():
-            if k.endswith('/last-image'): subprocess.run([*q, '-p', k, '-s', p], capture_output=True)
-        subprocess.run([sys.executable, HERE + '/look.py'], capture_output=True)
+    desk.set_wallpaper(p if p and os.path.exists(p) else HERE + '/wallpaper.png')
+    try: subprocess.run([sys.executable, HERE + '/look.py'], capture_output=True)
     except OSError: pass
     return n
