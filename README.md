@@ -1,6 +1,6 @@
 # Glassbar
 
-A glass desktop for XFCE and Cinnamon on X11: dock, start menu, search, quick settings, widgets, live window previews, calendar with reminders, focus timer, screenshots and recording, notifications, song lyrics, night light, saved window layouts, clipboard history, emoji picker, search inside files, class timetable, memory and battery care, Bluetooth and Wi-Fi without extra windows, phone link, plus matching login screen, lock screen and password prompts.
+A glass desktop for XFCE and Cinnamon on X11: dock, start menu, search, quick settings, widgets, live window previews, calendar with reminders, focus timer, screenshots, text from the screen, GIFs and recording, voice typing, text shortcuts, exams, study mode, screen time, heat care, notifications, song lyrics, night light, saved window layouts, clipboard history, emoji picker, search inside files, class timetable, memory and battery care, Bluetooth and Wi-Fi without extra windows, phone link, plus matching login screen, lock screen and password prompts.
 
 ![Desktop with widgets](docs/img/desktop.jpg)
 
@@ -30,12 +30,25 @@ Tested on Kali Linux with XFCE 4.20, and on Ubuntu 24.04 with Cinnamon 6.0. The 
 
 - XFCE or Cinnamon on X11 (not Wayland), Python 3.9 or newer
 - Login screen: SDDM with Qt 6. With another login manager everything else still works
-- Lock screen: xfce4-screensaver. It is left alone when its version does not match
+- Lock screen: xfce4-screensaver, with the same look as the login screen. It is left alone when its version does not match
 - On Cinnamon some things stay Cinnamon's own: see the [setup guide](docs/SETUP.md#cinnamon)
 
 ## Keys
 
-Super: Start. Super+Space: search. Super+A: quick settings. Super+M: memory. Super+C: timetable. Super+V: clipboard. Super+. : emoji. Super+N: notifications. Super+1 to 9: apps on the dock. Super+B: backgrounds. Super+Z: window tiles, or drag a window to the top edge. Alt+Tab: windows. Super+Tab: all windows. Super+S: saved layouts. Print: picture of the screen. Super+Shift+R: record it. Super+Shift+F: focus timer. Space on a file in Thunar, or a right-click in Nemo: quick look. Super+/ shows them all.
+Super: Start. Super+Space: search. Super+A: quick settings. Super+M: memory. Super+Shift+M: heat. Super+U: screen time and data. Super+C: timetable and exams. Super+H, held: speak instead of typing. Super+Shift+V: text shortcuts. Super+Shift+S: study mode. Super+V: clipboard. Super+. : emoji. Super+N: notifications. Super+1 to 9: apps on the dock. Super+B: backgrounds. Super+Z: window tiles, or drag a window to the top edge. Alt+Tab: windows. Super+Tab: all windows. Super+S: saved layouts. Print: picture of the screen. Super+Shift+R: record it. Super+Shift+F: focus timer. Space on a file in Thunar, or a right-click in Nemo: quick look. Super+/ shows them all.
+
+## Screen, study and everyday tools
+
+- **Screen (Print):** picture, video or GIF, copy the words out of anything you see, copy a colour, pin a picture on top.
+- **Heat (Super+Shift+M):** the busiest apps, "Slow down" holds one to a single core, cool mode calms the whole PC.
+- **Exams and deadlines:** type `Exam MTH 201 14 Jan 9:00 LT1` into the timetable. Countdown on the desktop, a word a week and a day before.
+- **Study mode (Super+Shift+S):** quiet notifications, focus timer, your saved layout named Study, and your music.
+- **Screen time and data (Super+U):** per app, today, 7 days, this month.
+- **Text shortcuts (Super+Shift+V):** type `;mail` and your address appears.
+- **Voice typing (hold Super+H):** English, works without internet after the first setup.
+- **Currency:** `50 usd to ngn` in the search. Rates by [ExchangeRate-API](https://www.exchangerate-api.com).
+
+Copying words needs `tesseract-ocr`, voice typing needs `whisper.cpp`. Glassbar offers to install both the first time you use them.
 
 ## Phone
 
@@ -54,11 +67,11 @@ If the lock screen ever makes trouble: Ctrl+Alt+F3, log in, `loginctl unlock-ses
 
 ## Privacy
 
-Clipboard and notifications stay in memory only. The weather widget sends the city you type to open-meteo.com. A picture link is fetched from that site. Lyrics are off at first; when on, song and artist go to lrclib.net. Search reads your documents into a list that stays in `~/.cache/glassbar`; switch it off under Extras. Once a day glassbar asks GitHub for the newest version number; switch it off under "This desktop". Nothing else leaves the PC.
+Clipboard and notifications stay in memory only. The weather widget sends the city you type to open-meteo.com. A picture link is fetched from that site. Screen time, data use, text shortcuts and exams are kept in `~/.config/glassbar` on this PC and never sent. Text shortcuts listen to the keyboard only while you have at least one; they remember the letters since the last `;` and write nothing down. Voice typing works on this PC, the recording is deleted right after; the speech model comes once from huggingface.co. A sum like `50 usd to ngn` gets the rates of the day from open.er-api.com, not your sum. Lyrics are off at first; when on, song and artist go to lrclib.net. Search reads your documents into a list that stays in `~/.cache/glassbar`; switch it off under Extras. Once a day glassbar asks GitHub for the newest version number; switch it off under "This desktop". Nothing else leaves the PC.
 
 ## License
 
-GNU GPL version 3, see `LICENSE`. The window frames are GPL version 2, see below.
+GNU GPL version 3, see `LICENSE`. The clock font `lock/clock.ttf` is made from Open Sans Light, Copyright 2020 The Open Sans Project Authors, under the [SIL Open Font License 1.1](https://openfontlicense.org). The window frames are GPL version 2, see below.
 
 ## Credits
 

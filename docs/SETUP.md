@@ -75,6 +75,8 @@ Changes show at once. The login screen needs one more step, see 6.
 
 This needs SDDM with Qt 6. The page tells you which login manager you have. With another one, such as LightDM, everything else still works.
 
+**Lock screen** looks the same as the login screen: big clock first, then the password field. The big clock needs your password once, because xfce4-screensaver only starts programs from its own system folder. **Turn on** or **Update** for the login screen puts it there too. Without it the locked screen is black until you press a key.
+
 **Open saved passwords at login** stops the "Unlock Login Keyring" question on systems where the login does not do that already. The keyring must have the same password as your login.
 
 ## 7. Keys
@@ -85,14 +87,19 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 | Super+Space | Search, also a calculator |
 | Super+A | Quick settings |
 | Super+M | Memory: the heaviest apps, each with a close button |
-| Super+C | Timetable |
+| Super+Shift+M | Heat: the busiest apps, slow one down, cool mode |
+| Super+U | Screen time and data |
+| Super+Shift+S | Study mode on and off |
+| Super+H, held | Speak instead of typing. A short tap keeps listening until the next tap |
+| Super+Shift+V | Text shortcuts |
+| Super+C | Timetable, exams and deadlines |
 | Super+V | Clipboard history |
 | Super+. | Emoji |
 | Super+N | Notifications |
 | Super+1 to 9 | Apps on the dock |
 | Super+Tab | All windows, with the workspaces on top |
-| Print | Picture of the screen: draw a box or click a window, it is saved and copied at once. E first: draw on it or blur parts before saving. Print again: whole screen. Esc: stop |
-| Super+Shift+R | Record the screen: draw a box and it starts. The same key or Print ends it |
+| Print | Picture of the screen: draw a box or click a window, it is saved and copied at once. E first: draw on it or blur parts before saving. T: copy the words. C: copy a colour. V: video. Print again: whole screen. Esc: stop |
+| Super+Shift+R | Record the screen: draw a box and it starts. G first: a GIF. The same key or Print ends it |
 | Super+Shift+F | Start or pause the focus timer |
 | Super+B | Backgrounds: add pictures, switch, or let them change by themselves |
 | Super+Shift+B | Next background |
@@ -120,6 +127,8 @@ This needs SDDM with Qt 6. The page tells you which login manager you have. With
 - **Bluetooth and Wi-Fi:** Super+A, then the small arrow on the tile. Click headphones to connect, their charge shows next to the name. A new Wi-Fi asks for its password right there.
 - **Search inside files:** Super+Space and a word from a PDF, document or note. The first list takes a few minutes in the background.
 - **Timetable:** Super+C. Type `MTH 201 Mon Wed 10-12 LT1` and press Enter. You get a word 20 minutes before, and the desktop clock counts down. Switch on Holidays to stop it.
+- **Exams and deadlines:** type `Exam MTH 201 14 Jan 9:00 LT1` or `CSC essay due 20 Jan` into the timetable. Click one below the week to change or remove it.
+- **Study mode:** save a layout named Study with Super+S, and study mode opens it. Music can be switched off under Extras.
 - **Memory:** Super+M, or click the System widget. You also get a warning before the PC gets slow.
 - **Battery:** a word at 20% and 10%, and saver mode until you plug in. If your laptop can stop charging early, the battery card has a switch for it.
 - **Phone:** Super+A, Phone. It guides you through linking with KDE Connect. For iPhone notifications, choose Set up in the same card, then on the iPhone open Settings, Bluetooth and tap the name of the PC. Compare the code, tap Pair and allow notifications.

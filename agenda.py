@@ -80,7 +80,7 @@ class Agenda:
     """Keeps events, looks at the clock, tells what is due."""
     def __init__(self, shell):
         self.shell = shell; self.events = [e for e in load('events.json', []) if isinstance(e, dict) and 'text' in e and 'day' in e]; self.told = load('told.json', {}); self.hear = []; self.focus = Focus(self); GLib.timeout_add_seconds(5, self.tick)
-    def changed(self): store('events.json', self.events); [f() for f in self.hear]
+    def changed(self): store('events.json', self.events); [f() for f in self.hear]; t = self.shell.table; t.get_visible() and t.chips.fill()
     def on(self, d):
         """Events of one day, whole-day ones first."""
         def hit(e):
@@ -110,7 +110,7 @@ class Agenda:
                 t = self.begin(e, d); early = dt.timedelta(minutes=e.get('early', 10) if e.get('time') else 1440 if e.get('early') == 1440 else 0)
                 if t - early <= now < t + dt.timedelta(hours=10) and self.once(f"{e['text']}|{t.isoformat()}|{e.get('early')}", now):   # also what came due while the computer slept
                     left = round((t - now).total_seconds()/60); when = 'Today' if not e.get('time') and off == 0 else 'Tomorrow' if not e.get('time') else clock(t) + (f', in {left} minutes' if 1 < left < 60 else '' if left <= 1 and left >= -1 else f', it was {-left} minutes ago' if -60 < left < 0 else ''); ring('message-new-instant'); notify(e['text'], when, 'x-office-calendar')
-        self.shell.table.tick(now); w = self.shell.desk and self.shell.desk.live.get('tasks')
+        import exams; exams.tick(self, now); self.shell.table.tick(now); w = self.shell.desk and self.shell.desk.live.get('tasks')
         for i in (w.items if w else ()):
             if i.get('at') and not i['done'] and not i.get('told'):
                 try: t = dt.datetime.fromisoformat(i['at'])

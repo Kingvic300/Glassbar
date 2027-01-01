@@ -1,5 +1,5 @@
 """Glassbar Settings: login picture, colour, glass, wallpaper, dock, widgets, login and lock screen. Part of the running program, so changes show at once."""
-import filecmp, os, shutil, subprocess, sys, threading, urllib.parse
+import filecmp, glob, os, shutil, subprocess, sys, threading, urllib.parse
 from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib, Pango
 import cairo
 from PIL import Image
@@ -14,6 +14,7 @@ def text(t, *c): l = label(t, *c, ell=False); l.set_line_wrap(True); l.set_max_w
 def has(f, word):
     try: return word in open(f).read()
     except OSError: return False
+ENGINE = next((d + '/xfce4-screensaver' for d in ('/usr/libexec', '/usr/lib', *glob.glob('/usr/lib/*-linux-gnu')) if os.access(d + '/xfce4-screensaver/floaters', os.X_OK)), None)   # where xfce4-screensaver looks for its programs
 def manager():   # which login screen this PC uses
     try: return os.path.basename(os.readlink('/etc/systemd/system/display-manager.service')).removesuffix('.service')
     except OSError: return ''
@@ -71,7 +72,9 @@ class Settings(Glass):
     def root(self, *args):
         """login/install.sh as administrator. Shows the usual password prompt."""
         if not shutil.which('pkexec'): raise pics.Oops('pkexec is missing. Run this in a terminal: sudo sh ' + HERE + '/login/install.sh ' + ' '.join(args))
-        r = subprocess.run(['pkexec', '/bin/sh', HERE + '/login/install.sh', *args], capture_output=True, text=True, stdin=subprocess.DEVNULL); out = (r.stdout + r.stderr).strip().splitlines()
+        r = subprocess.run(['pkexec', '/bin/sh', HERE + '/login/install.sh', *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if has(AUTO + '/xfce4-screensaver.desktop', 'glassbar'): subprocess.run(['sh', HERE + '/lock/saver.sh', 'on'], capture_output=True)   # its clock may just have arrived
+        out = (r.stdout + r.stderr).strip().splitlines()
         if r.returncode in (126, 127): raise pics.Oops('No password given, so the login screen stays as it is.')
         if r.returncode: raise pics.Oops(out[-1] if out else 'That did not work.')
         return out[-1] if out else ''
@@ -131,7 +134,7 @@ class Settings(Glass):
     def save_pic(self):
         im = pics.crop(self.src, self.x, self.y, self.zoom); login = self.also.get_active() and self.sddm()
         def work():
-            pics.set_avatar(im); GLib.idle_add(lambda: self.shell.start.load_face() and False)
+            pics.set_avatar(im); subprocess.run([sys.executable, HERE + '/lock/build.py'], capture_output=True); GLib.idle_add(lambda: self.shell.start.load_face() and False)
             if login: self.root()
         def done(_): self.src = None; self.load_now(); self.say('Done. Login screen, lock screen and start menu use it.' if login else 'Done. Lock screen and start menu use it.', 'good')
         self.do('Saving. Type your password when asked…' if login else 'Saving…', work, done)
@@ -229,8 +232,9 @@ class Settings(Glass):
         def corner(c): return lambda v: (cfg['corners'].update({c: v}), s.corners.lay())
         for i, (c, n) in enumerate(ambient.CORNERS): r = cls(box(False, 8), 'bar'); r.pack_start(label(n), True, True, 0); r.pack_start(self.choice(ambient.DOES, cfg['corners'].get(c), corner(c)), False, False, 0); g.attach(r, i % 2, i//2, 1, 1)
         r = cls(box(False, 8), 'bar'); r.pack_start(label('Top edge, rest the mouse there'), True, True, 0); r.pack_start(self.choice(ambient.DOES, cfg['corners'].get('t'), corner('t')), False, False, 0); g.attach(r, 0, 2, 2, 1)
+        self.wipe = btn(label('Forget all', 'small', ell=False), lambda: (s.usage.forget(), self.say('Screen time and data are empty again.', 'good')), 'pill')
         return box(True, 10, label('Extras', 'title'), self.row('Night light by the sun', self.sun_t, self.sun_sw), self.row('Lyrics on the music card', 'Follows the song. Sends song and artist to lrclib.net.', self.lyr_sw), self.row('Quick look', 'Right-click a file in Nemo, "Quick look"' if desk.CINNAMON else 'Press Space on a file in Thunar', self.look_sw),
-            self.row('Focus timer', 'Do not disturb is on while you work', self.choice(mins((15, 20, 25, 30, 45, 50, 60, 90)), cfg['focus'], put('focus')), label('break', 'dim', 'small', ell=False), self.choice(mins((3, 5, 10, 15)), cfg['pause'], put('pause'))), self.row('Notifications', 'Cinnamon shows the pop-ups, glassbar keeps them on its card', btn(label('Open', ell=False), lambda: spawn('cinnamon-settings', 'notifications'), 'pill')) if desk.CINNAMON else self.row('Notifications', 'Where they pop up, and for how long. Right-click one to silence its app.', self.choice(notes.PLACES, cfg['note_at'], put('note_at')), self.choice([(n, f'{n} seconds') for n in (3, 6, 10, 15)], cfg['note_for'], put('note_for'))), self.row('Battery care', 'A word at 20% and 10%, and saver mode until you plug in', self.switch(cfg['care'], put2('care'))), self.row('Memory warning', 'Tells you before the PC gets slow. Click the System widget to see all apps.', self.switch(cfg['mem_warn'], put2('mem_warn'))), self.row('Search inside files', 'Super+Space finds words in PDFs, documents and notes. The list stays on this PC.', self.switch(cfg['inside'], inside)), pad(box(True, 3, label('Hot corners and top edge', 'h'), text('Push the mouse all the way in', 'dim', 'small')), 8), g)
+            self.row('Focus timer', 'Do not disturb is on while you work', self.choice(mins((15, 20, 25, 30, 45, 50, 60, 90)), cfg['focus'], put('focus')), label('break', 'dim', 'small', ell=False), self.choice(mins((3, 5, 10, 15)), cfg['pause'], put('pause'))), self.row('Notifications', 'Cinnamon shows the pop-ups, glassbar keeps them on its card', btn(label('Open', ell=False), lambda: spawn('cinnamon-settings', 'notifications'), 'pill')) if desk.CINNAMON else self.row('Notifications', 'Where they pop up, and for how long. Right-click one to silence its app.', self.choice(notes.PLACES, cfg['note_at'], put('note_at')), self.choice([(n, f'{n} seconds') for n in (3, 6, 10, 15)], cfg['note_for'], put('note_for'))), self.row('Battery care', 'A word at 20% and 10%, and saver mode until you plug in', self.switch(cfg['care'], put2('care'))), self.row('Memory warning', 'Tells you before the PC gets slow. Click the System widget to see all apps.', self.switch(cfg['mem_warn'], put2('mem_warn'))), self.row('Heat warning', 'Tells you when the PC stays hot, and which app does it', self.switch(cfg['heat_warn'], put2('heat_warn'))), self.row('Screen time and data', 'Hours per app and network use, Super+U. Stays on this PC.', self.wipe, self.switch(cfg['track'], put2('track'))), self.row('Music in study mode', 'Super+Shift+S also plays your music', self.switch(cfg['study_music'], put2('study_music'))), self.row('Search inside files', 'Super+Space finds words in PDFs, documents and notes. The list stays on this PC.', self.switch(cfg['inside'], inside)), pad(box(True, 3, label('Hot corners and top edge', 'h'), text('Push the mouse all the way in', 'dim', 'small')), 8), g)
     def extra_state(self):
         a, b = self.shell.sun.times(); f = lambda t: t.strftime('%-I:%M ') + ('am' if t.hour < 12 else 'pm'); self.sun_t.set_text(f'Warm colours from {f(b)} to {f(a)}' + ('' if cfg['weather'] else '. Choose a city on the weather card for the real times.')); [self.set_switch(w, cfg[k]) for w, k in ((self.sun_sw, 'sun'), (self.look_sw, 'look'), (self.lyr_sw, 'lyrics'))]
 
@@ -252,12 +256,14 @@ class Settings(Glass):
                 self.do('One moment…', lambda: subprocess.run(['sh', HERE + '/lock/install.sh', *([] if on else ['--undo']), what], capture_output=True, text=True), done)
             return self.switch(False, f)
         self.lock_sw, self.ask_sw = part(self, 'lock'), part(self, 'ask'); self.kt = text('', 'dim', 'small'); self.kb = btn(label('Turn on', ell=False), lambda: self.do('Type your password when asked…', lambda: self.root('keyring'), lambda t: (self.login_state(), self.say(t, 'good'))), 'pill'); self.kr = self.row('Open saved passwords at login', self.kt, self.kb)
-        return box(True, 10, label('Login and lock', 'title'), self.row('Login screen', self.lt, self.lu, self.lgo), *((self.row('Lock screen and password prompts', 'Cinnamon shows its own'),) if desk.CINNAMON else (self.row('Lock screen', 'After sleep and when the PC sits idle', self.lock_sw), self.row('Password prompts', 'When an app needs your password or your saved passwords', self.ask_sw))), self.kr)
+        self.ck = self.row('Clock on the lock screen', 'The big clock instead of black, as on the login screen', btn(label('Turn on', ell=False), lambda: self.do('Type your password when asked…', lambda: self.root('clock'), lambda t: (self.login_state(), self.say(t, 'good'))), 'pill'))
+        return box(True, 10, label('Login and lock', 'title'), self.row('Login screen', self.lt, self.lu, self.lgo), *((self.row('Lock screen and password prompts', 'Cinnamon shows its own'),) if desk.CINNAMON else (self.row('Lock screen', 'After sleep and when the PC sits idle', self.lock_sw), self.ck, self.row('Password prompts', 'When an app needs your password or your saved passwords', self.ask_sw))), self.kr)
     def login_state(self):
         d, on, ok = manager(), self.on_login(), self.sddm(); st = on and self.stale()
         self.lt.set_text('Up to date with your picture, colour and wallpaper.' if on and not st else 'Has an older picture, colour or wallpaper.' if st else 'Black glass, with your picture and wallpaper.' if ok else f'This PC logs in with {d or "something else"}. The look needs SDDM with Qt 6. Your picture still shows there if it supports pictures.')
         self.lb.set_text('Update' if on else 'Turn on'); self.lgo.set_no_show_all(True); self.lgo.set_visible(ok and (st or not on)); self.lu.set_no_show_all(True); self.lu.set_visible(on)
         self.set_switch(self.lock_sw, has(AUTO + '/xfce4-screensaver.desktop', 'glassbar')); self.set_switch(self.ask_sw, any(has(AUTO + '/' + f, 'askpass.py') for f in (os.listdir(AUTO) if os.path.isdir(AUTO) else ())))
+        self.ck.set_no_show_all(True); self.ck.set_visible(bool(ENGINE) and self.lock_sw.get_active() and not os.path.exists(ENGINE + '/glassbar-clock'))
         self.lock_sw.set_sensitive(bool(shutil.which('xfce4-screensaver'))); line = lambda f: any(l.lstrip('-').startswith('session') and 'pam_gnome_keyring' in l for l in (open(f).read().splitlines() if os.path.exists(f) else ()))
         k = line('/etc/pam.d/sddm') or line('/etc/pam.d/common-session'); need = d == 'sddm' and has('/etc/pam.d/sddm', '@include common-session') and bool(shutil.which('gnome-keyring-daemon')); self.kr.set_no_show_all(True); self.kr.set_visible(need); self.kb.set_no_show_all(True); self.kb.set_visible(not k)
         self.kt.set_text('On, from the next login.' if k else 'Stops the "Unlock Login Keyring" question. Works when the keyring has the same password as your login.')

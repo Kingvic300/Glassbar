@@ -53,7 +53,7 @@ class Memory(Card):
     def __init__(self, shell):
         super().__init__(shell); self.sure = {}; self.asked = {}; self.big, self.of, self.swap = label('', 'clock'), label('', 'dim', 'small', x=1, ell=False), label('', 'dim', 'small', x=1, ell=False); self.bar = cls(Gtk.ProgressBar(), 'fat')
         side = box(True, 1, self.of, self.swap); side.set_valign(Gtk.Align.CENTER); top = box(False, 8); top.pack_start(self.big, True, True, 0); top.pack_start(side, False, False, 0)
-        self.list = box(True, 9); b = pad(box(True, 8, cls(box(True, 8, top, self.bar), 'card'), cls(self.list, 'card')), 10, 10, 10, 10); b.pack_start(btn(label('Task manager', x=.5), lambda: (self.close_(), spawn(*desk.TASKS)), 'pill'), False, False, 0); self.add(b)
+        self.list = box(True, 9); b = pad(box(True, 8, cls(box(True, 8, top, self.bar), 'card'), cls(self.list, 'card')), 10, 10, 10, 10); r = box(False, 8); r.set_homogeneous(True); r.pack_start(btn(label('Heat and CPU', x=.5), lambda: shell.toggle_from(shell.heat), 'pill'), True, True, 0); r.pack_start(btn(label('Task manager', x=.5), lambda: (self.close_(), spawn(*desk.TASKS)), 'pill'), True, True, 0); b.pack_start(r, False, False, 0); self.add(b)
     def wins(self):
         out = {}
         for w in self.shell.scr.get_windows():

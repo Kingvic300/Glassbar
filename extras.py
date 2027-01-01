@@ -28,6 +28,35 @@ def calc(q):
     if isinstance(v, float): v = int(v) if v.is_integer() and abs(v) < 1e15 else float(f'{v:.12g}')
     return str(v) if len(str(v)) < 60 else f'{float(v):.10g}'
 
+# ---------- money ----------
+SIGNS = {'$': 'USD', '€': 'EUR', '£': 'GBP', '₦': 'NGN', '¥': 'JPY', '₹': 'INR', 'dollar': 'USD', 'dollars': 'USD', 'euro': 'EUR', 'euros': 'EUR', 'pound': 'GBP', 'pounds': 'GBP', 'naira': 'NGN', 'yen': 'JPY', 'rupees': 'INR', 'rupee': 'INR', 'cedi': 'GHS', 'cedis': 'GHS', 'rand': 'ZAR', 'yuan': 'CNY'}; RATES = {}; RATES_FILE = os.path.join(GLib.get_user_cache_dir(), 'glassbar', 'rates.json')
+def money(q):
+    """'50 usd to ngn' -> (50.0, 'USD', 'NGN'), else None."""
+    c = r'([$€£₦¥₹]|[a-z]{3,7})'; m = re.fullmatch(r'\s*(?:([$€£₦¥₹])\s*)?(\d[\d,]*(?:\.\d+)?)\s*(k|m)?\s*' + c + r'?\s+(?:to|in|into|=)\s+' + c + r'\s*', q.lower())
+    if not m or not (m[1] or m[4]): return None
+    a, b = ((SIGNS.get(x) or x.upper()) for x in (m[1] or m[4], m[5])); return (float(m[2].replace(',', ''))*{'k': 1e3, 'm': 1e6}.get(m[3], 1), a, b) if len(a) == len(b) == 3 and a != b else None
+def rates():
+    """Rates of the day, kept for 12 hours. Old ones are better than none. The service only hears that somebody wants the rates."""
+    import urllib.request
+    if not RATES:
+        try: RATES.update(json.load(open(RATES_FILE)))
+        except (OSError, ValueError): pass
+    if time.time() - RATES.get('got', 0) > 43200:
+        try:
+            with urllib.request.urlopen('https://open.er-api.com/v6/latest/USD', timeout=8) as r: d = json.load(r)
+            if d.get('result') == 'success': RATES.update(rates=d['rates'], of=d['time_last_update_unix'], got=time.time()); os.makedirs(os.path.dirname(RATES_FILE), exist_ok=True); json.dump(RATES, open(RATES_FILE, 'w'))
+        except (OSError, ValueError, KeyError): pass
+    return RATES.get('rates')
+def change(q):
+    """(answer, note, plain number) from the rates at hand. None: not a question about money. False: rates are needed first."""
+    m = money(q)
+    if not m: return None
+    r = RATES.get('rates')
+    if not r or time.time() - RATES.get('got', 0) > 43200 and time.time() - RATES.get('asked', 0) > 60: return False
+    n, a, b = m
+    if a not in r or b not in r: return None
+    v = n/r[a]*r[b]; s = f'{v:,.2f}' if v >= .1 else f'{v:.4g}'; return f'{n:,.10g} {a} = {s} {b}', time.strftime('Rate of %-d %b, exchangerate-api.com. Enter copies it.', time.localtime(RATES['of'])), s.replace(',', '')
+
 # ---------- typing into the window that was in front ----------
 class Typer(Popup):
     """A centered card with a search field that puts something into the window you came from."""
@@ -172,9 +201,9 @@ class Emoji(Typer):
 # ---------- shortcuts ----------
 class Keys(Popup):
     """Every shortcut on one card."""
-    SETS = (('Glassbar', (('Super', 'Start menu'), ('Super Space', 'Search, also inside files'), ('Super V', 'Clipboard history'), ('Super .', 'Emoji'), ('Super N', 'Notifications'), ('Super A', 'Quick settings'), ('Super M', 'Memory, close heavy apps'), ('Super C', 'Timetable'), ('Super 1 … 9', 'Open or switch to a dock app'), ('Super B', 'Backgrounds'), ('Super Shift B', 'Next background'), ('Super /', 'This list'))),
+    SETS = (('Glassbar', (('Super', 'Start menu'), ('Super Space', 'Search, also inside files'), ('Super V', 'Clipboard history'), ('Super .', 'Emoji'), ('Super N', 'Notifications'), ('Super A', 'Quick settings'), ('Super M', 'Memory, close heavy apps'), ('Super Shift M', 'Heat, slow an app down'), ('Super U', 'Screen time and data'), ('Super C', 'Timetable and exams'), ('Super 1 … 9', 'Open or switch to a dock app'), ('Super B', 'Backgrounds'), ('Super Shift B', 'Next background'), ('Super /', 'This list'))),
             ('Windows', (('Super Tab', 'All windows'), ('Alt Tab', 'Switch app'), ('Alt `', 'Next window of the same app'), ('Super Z', 'Tiles for the window in front'), ('Super Shift Z', 'Tile all windows'), ('Super S', 'Saved layouts'), ('Super ←  →', 'Half of the screen'), ('Super ↑', 'Full size'), ('Super ↓', 'Minimize'), ('Super D', 'Show the desktop'), ('Wheel on a dock icon', 'Go through its windows'), ('Middle-click a dock icon', 'New window'))),
-            ('Apps and system', (('Super E', 'Files'), ('Super T', 'Terminal'), ('Super W', 'Browser'), ('Super R', 'Run a command'), ('Super P', 'Displays'), ('Super L', 'Lock'), ('Print', 'Picture of the screen'), ('Super Shift R', 'Record the screen'), ('Super Shift F', 'Focus timer'), ('Space', 'Look at a file in Thunar'))))
+            ('Apps and system', (('Super E', 'Files'), ('Super T', 'Terminal'), ('Super W', 'Browser'), ('Super R', 'Run a command'), ('Super P', 'Displays'), ('Super L', 'Lock'), ('Print', 'Picture, text or colour from the screen'), ('Super Shift R', 'Record the screen'), ('Super Shift F', 'Focus timer'), ('Super Shift S', 'Study mode'), ('Super H', 'Hold and speak instead of typing'), ('Super Shift V', 'Text shortcuts like ;mail'), ('Space', 'Look at a file in Thunar'))))
     # Cinnamon's own keys, where they are others. None: it has none
     CINNAMON = {'Super ↑': ('Super ↑', 'Upper half'), 'Super ↓': ('Super ↓', 'Lower half'), 'Super T': ('Ctrl Alt T', 'Terminal'), 'Super W': None, 'Super R': ('Alt F2', 'Run a command'), 'Super L': ('Ctrl Alt L', 'Lock'), 'Space': None}
     def __init__(self, shell):

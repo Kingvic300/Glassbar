@@ -10,7 +10,7 @@ EVERY = ((0, 'Off'), (15, '15 min'), (30, '30 min'), (60, '1 hour'), (1440, 'Dai
 class Walls:
     """The collection and what is shown now. Pictures are copies in ./mine/walls, the originals stay where they are."""
     def __init__(self, shell):
-        self.shell = shell; self.busy = False; self.bag = []; self.want = None; self.keep()
+        self.shell = shell; self.busy = False; self.bag = []; self.want = None; self.size = None; self.keep()
         if not cfg['changed']: cfg['changed'] = time.time()
         GLib.timeout_add_seconds(20, self.tick)
     def keep(self):
@@ -46,6 +46,8 @@ class Walls:
         else: p = l[(l.index(at) + n) % len(l)] if at in l else l[0]
         self.use(p); self.shell.papers.mark()
     def tick(self):
+        d = Gdk.Display.get_default(); m = d.get_primary_monitor() or d.get_monitor(0); g = m and m.get_geometry(); s = g and (g.width, g.height)
+        if s and s != self.size and not self.busy and not desk.CINNAMON: self.size = s; bg(lambda: subprocess.run([sys.executable, HERE + '/lock/build.py'], capture_output=True), lambda _: None)   # the lock screen is laid out for this size
         m = cfg['slides']
         if m and not self.busy and not 0 <= time.time() - cfg['changed'] < m*60:
             a = self.shell.scr.get_active_window()

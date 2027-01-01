@@ -7,7 +7,7 @@ reload(){ dbus-send --session --dest=org.freedesktop.DBus / org.freedesktop.DBus
 polkit(){ for f in /etc/xdg/autostart/*olkit*.desktop /etc/xdg/autostart/*olicykit*.desktop /etc/xdg/autostart/lxqt-policykit*.desktop; do [ -f "$f" ] && ! grep -q '^OnlyShowIn=.*KDE' "$f" && echo "$f"; done | sort -u; }
 for w in $what; do case $w in
 lock)
-  if [ $undo ]; then grep -qs glassbar "$A/xfce4-screensaver.desktop" && rm "$A/xfce4-screensaver.desktop"; echo "Lock screen: the old look is back from the next login."; continue; fi
+  if [ $undo ]; then grep -qs glassbar "$A/xfce4-screensaver.desktop" && rm "$A/xfce4-screensaver.desktop"; sh "$L/saver.sh" off; echo "Lock screen: the old look is back from the next login."; continue; fi
   why=$(python3 "$L/build.py" --check 2>&1) || { echo "Lock screen: left as it is ($why)."; continue; }
   mkdir -p "$A"; cat > "$A/xfce4-screensaver.desktop" <<D
 [Desktop Entry]
@@ -16,6 +16,7 @@ Name=Xfce Screensaver (glassbar look)
 Exec=env G_RESOURCE_OVERLAYS=$R.ui=$L/dialog.ui:$R.css=$L/dialog.css XDG_CONFIG_HOME=$L/config xfce4-screensaver
 OnlyShowIn=XFCE;
 D
+  sh "$L/saver.sh" on || true   # the big clock, if its starter is in the system folder
   echo "Lock screen: new look from the next login.";;
 ask)
   if [ $undo ]; then grep -ls glassbar "$A"/*.desktop 2>/dev/null | while read -r f; do grep -q askpass.py "$f" && rm "$f"; done; for n in System Private; do grep -qs glassbar "$V/org.gnome.keyring.${n}Prompter.service" && rm "$V/org.gnome.keyring.${n}Prompter.service"; done; reload; echo "Password prompts: the old ones are back from the next login."; continue; fi

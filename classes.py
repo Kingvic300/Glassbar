@@ -46,11 +46,11 @@ class Table(Popup):
         super().__init__(shell); d = agenda.load('classes.json', {}); self.all = [e for e in d.get('list', []) if good(e)]; self.off = bool(d.get('off')); self.over = None; self.spots = []
         self.area = Gtk.DrawingArea(); self.area.connect('draw', self.draw_week); self.area.add_events(Gdk.EventMask.POINTER_MOTION_MASK | Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK); self.area.connect('motion-notify-event', self.move_on); self.area.connect('leave-notify-event', lambda *_: self.light(None)); self.area.connect('button-press-event', self.press)
         self.sub = label('', 'dim', 'small'); self.free = Gtk.Switch(active=self.off); self.free.set_valign(Gtk.Align.CENTER); self.free.connect('notify::active', lambda *_: self.pause(self.free.get_active())); top = box(False, 10); top.pack_start(box(True, 1, label('Timetable', 'title'), self.sub), True, True, 0); top.pack_start(label('Holidays', 'dim', ell=False), False, False, 0); top.pack_start(self.free, False, False, 0)
-        self.entry = Gtk.Entry(placeholder_text='Add a class, like MTH 201 Mon Wed 10-12 LT1'); self.entry.connect('activate', lambda _: self.write()); self.entry.connect('changed', lambda _: self.say('')); f = cls(box(False, 6), 'field', 'slim'); f.pack_start(self.entry, True, True, 0); p = btn(sym('list-add', 14), self.write, 'plus', tip='Add'); p.set_valign(Gtk.Align.CENTER); f.pack_start(p, False, False, 0)
-        self.add(pad(box(True, 12, top, self.area, f), 18, 20, 18, 20)); self.said = ''
+        self.entry = Gtk.Entry(placeholder_text='MTH 201 Mon Wed 10-12 LT1, or Exam MTH 201 14 Jan 9:00 LT1'); self.entry.connect('activate', lambda _: self.write()); self.entry.connect('changed', lambda _: self.say('')); f = cls(box(False, 6), 'field', 'slim'); f.pack_start(self.entry, True, True, 0); p = btn(sym('list-add', 14), self.write, 'plus', tip='Add'); p.set_valign(Gtk.Align.CENTER); f.pack_start(p, False, False, 0)
+        import exams; self.exams = exams; self.chips = exams.Chips(self); self.add(pad(box(True, 12, top, self.area, self.chips, f), 18, 20, 18, 20)); self.said = ''
     def place(self, X, Y, W, H, w, h): return X + (W - w)//2, Y + max(8, (H - 56 - h)//2)
     def refresh(self):
-        _, _, W, H = screen_size(); self.span(); self.area.set_size_request(min(900, W - 80), min(36*(self.b - self.a) + 34, H - 260)); self.over = None; self.say('')
+        _, _, W, H = screen_size(); self.span(); self.area.set_size_request(min(900, W - 80), min(36*(self.b - self.a) + 34, H - 260)); self.over = None; self.say(''); self.chips.fill()
     def after_show(self): self.entry.grab_focus()
     def span(self):
         l = self.all; self.a = min([8, *(e['start']//60 for e in l)]); self.b = max([17, *(math.ceil(e['end']/60) for e in l)]); self.n = 7 if any(e['day'] == 6 for e in l) else 6 if any(e['day'] == 5 for e in l) else 5
@@ -62,6 +62,10 @@ class Table(Popup):
     def write(self):
         t = self.entry.get_text().strip()
         if not t: return
+        if self.exams.is_one(t):
+            e = self.exams.read(t)
+            if isinstance(e, str): return self.say(e)
+            self.exams.add(self.shell, e); self.entry.set_text(''); self.chips.fill(); self.resize(1, 1); n = self.exams.left(e); return self.sub.set_text(f"{e['text']} saved, {self.exams.count(n).lower()}{' left' if n > 1 else ''}. You get a word a week and a day before.")
         r = read(t)
         if isinstance(r, str): return self.say(r)
         self.all = sorted([e for e in self.all if e not in r] + r, key=lambda e: (e['day'], e['start'])); self.entry.set_text(''); self.keep(); self.entry.grab_focus()

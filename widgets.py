@@ -175,7 +175,8 @@ class System(Widget):
             try:
                 if open(p + '/name').read().strip() in ('coretemp', 'k10temp') and os.path.exists(p + '/temp1_input'): self.zone = p + '/temp1_input'
             except OSError: pass
-        b = btn(r, lambda: self.desk.shell.toggle_from(self.desk.shell.mem), 'bare', tip='What uses the memory'); return b
+        def show(b): s = self.desk.shell; s.toggle_from(s.heat if 'heat' in b.at else s.mem)
+        b = btn(r, None, 'bare', tip='What uses the memory, and what makes it hot'); b.at = ''; b.connect('button-press-event', lambda b, e: setattr(b, 'at', ('heat', 'mem', 'mem', 'heat')[min(3, max(0, int(4*e.x/max(1, b.get_allocated_width()))))])); b.connect('clicked', show); return b
     def ring(self, a, cr, k):
         f, t, _ = self.v[k]; cr.scale(self.D/62, self.D/62); cr.set_line_width(5); cr.set_line_cap(cairo.LINE_CAP_ROUND); cr.arc(31, 31, 27, 0, 2*math.pi); cr.set_source_rgba(1, 1, 1, .20); cr.stroke()
         if f > .005: cr.arc(31, 31, 27, -math.pi/2, -math.pi/2 + 2*math.pi*min(1, f)); cr.set_source_rgb(*((1, .42, .42) if f > .9 else ACC)); cr.stroke()
@@ -464,7 +465,8 @@ def hue_of(im):
 class Desk:
     ALL = (Clock, Weather, System, Music, Month, Tasks)
     def __init__(self, shell):
-        self.shell = shell; c = cfg['widgets'] = {'on': [w.key for w in self.ALL], 'at': {}, **cfg.get('widgets', {})}; self.live = {}; self.wall = self.soft = self.path = self.hue = None; self.paper()
+        import exams; Desk.ALL = (*[w for w in Desk.ALL if w.key != 'exams'], exams.Exams)
+        self.shell = shell; c = cfg['widgets'] = {'on': [w.key for w in self.ALL if w.key != 'exams'], 'at': {}, **cfg.get('widgets', {})}; self.live = {}; self.wall = self.soft = self.path = self.hue = None; self.paper()
         for w in self.ALL:
             if w.key in c['on']: self.add(w)
         GLib.timeout_add(2000, self.tick)
@@ -479,7 +481,7 @@ class Desk:
     def home(self, w):
         """Even on both sides: weather over calendar on the left, music over to-do on the right, clock and system in the middle. Edges line up: a tall music card ends where the calendar does."""
         X, Y, SW, SH = screen_size(); left, mid, right = X + SIDE, X + (SW - w.wide)//2, X + SW - SIDE - W; low = Y + SIDE + 168 + GAP
-        return {'weather': (left, Y + SIDE), 'calendar': (left, low), 'music': (right, Y + SIDE), 'tasks': (right, Y + SIDE + Music.H + GAP), 'clock': (mid, Y + SIDE), 'system': (mid, low + 300 - w.H)}[w.key]
+        return {'weather': (left, Y + SIDE), 'calendar': (left, low), 'music': (right, Y + SIDE), 'tasks': (right, Y + SIDE + Music.H + GAP), 'clock': (mid, Y + SIDE), 'system': (mid, low + 300 - w.H), 'exams': (X + (SW - w.wide)//2, low + 300 + GAP)}[w.key]
     def add(self, c):
         w = self.live[c.key] = c(self); self.shell.add_window(w); x, y = cfg['widgets']['at'].get(c.key) or self.home(w); X, Y, SW, SH = screen_size(); x, y = max(X, min(x, X + SW - w.wide)), max(Y, min(y, Y + SH - w.H))
         w.frost(x, y); w.move(x, y); w.show(); w.move(x, y); w.start(); w.tick()

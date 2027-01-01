@@ -3,4 +3,6 @@ backup/
 __pycache__/
 lock/config/
 lock/dialog.*
+lock/face.png
+lock/logo.png
 *.pyc

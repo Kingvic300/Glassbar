@@ -43,6 +43,11 @@ DEFAULT = {
     "looked": 0,
     "phone_dir": None,
     "iphone": None,
+    "heat_warn": True,
+    "hot_at": 88,
+    "cool_from": None,
+    "track": True,
+    "study_music": True,
     "iphone_pop": True,
     "icons": "Flat-Remix-Blue-Dark",
     "logo": None,
@@ -453,7 +458,7 @@ class Start(Popup):
             return True
         more(); GLib.idle_add(more)
 
-OWN = (('Memory', 'utilities-system-monitor', 'memory', 'ram slow heavy apps'), ('Timetable', 'x-office-calendar', 'timetable', 'classes lectures school week'), ('Phone', 'phone', 'phone', 'android kde connect send files'), ('Quick settings', 'emblem-system', 'quick', 'wifi wi-fi bluetooth headphones volume brightness'), ('Battery', 'battery-good', 'battery', 'power charge'), ('Backgrounds', 'preferences-desktop-wallpaper', 'backgrounds', 'wallpaper picture'), ('Clipboard', 'edit-paste', 'clipboard', 'copied history'), ('Emoji', 'face-smile', 'emoji', 'smiley'),
+OWN = (('Heat', 'sensors-temperature', 'cool', 'hot temperature cpu slow cool'), ('Screen time and data', 'x-office-calendar', 'usage', 'usage hours internet data mb traffic'), ('Study mode', 'alarm', 'study', 'focus learn quiet'), ('Text shortcuts', 'input-keyboard', 'snippets', 'snippets abbreviations typing'), ('Voice typing', 'audio-input-microphone', 'voice', 'speak dictate dictation speech'), ('Copy text from the screen', 'accessories-text-editor', 'words', 'ocr read'), ('Pick a colour', 'applications-graphics', 'colour', 'color picker hex'), ('Memory', 'utilities-system-monitor', 'memory', 'ram slow heavy apps'), ('Timetable', 'x-office-calendar', 'timetable', 'classes lectures school week'), ('Phone', 'phone', 'phone', 'android kde connect send files'), ('Quick settings', 'emblem-system', 'quick', 'wifi wi-fi bluetooth headphones volume brightness'), ('Battery', 'battery-good', 'battery', 'power charge'), ('Backgrounds', 'preferences-desktop-wallpaper', 'backgrounds', 'wallpaper picture'), ('Clipboard', 'edit-paste', 'clipboard', 'copied history'), ('Emoji', 'face-smile', 'emoji', 'smiley'),
     ('Screenshot', 'camera-photo', 'shot', 'capture'), ('Record the screen', 'media-record', 'record', 'video capture'), ('Focus timer', 'alarm', 'focus', 'pomodoro'), ('Saved layouts', 'view-grid', 'layouts', 'windows'), ('All windows', 'view-app-grid', 'overview', 'overview workspaces'), ('Shortcuts', 'input-keyboard', 'keys', 'keyboard help'), ('Calendar', 'x-office-calendar', 'calendar', 'events date'), ('Glassbar settings', 'preferences-system', 'settings', 'look accent dock widgets update backup login lock'))
 class Search(Popup):
     W = 620
@@ -523,6 +528,9 @@ class Search(Popup):
         for l in self.shell.layouts.all if len(ql) > 1 else ():
             if ql in l['name'].lower() or ql in 'layout': self.add_row('Saved layouts', sym('view-grid', 20), l['name'], 'Opens ' + ', '.join(dict.fromkeys(a.get_display_name() for a in (self.shell.apps.by_id.get(v['app']) for v in l['wins']) if a)), lambda l=l: self.shell.layouts.open(l))
         if (v := calc(q)) is not None: self.add_row('Calculator', sym('accessories-calculator', 20), f'= {v}', 'Enter copies the answer', lambda: self.shell.clips.put(v))
+        import extras; m = extras.change(q) if ql else None
+        if m: self.add_row('Currency', sym('accessories-calculator', 20), m[0], m[1], lambda: self.shell.clips.put(m[2]))
+        elif m is False and time.time() - extras.RATES.get('asked', 0) > 10: extras.RATES['asked'] = time.time(); bg(extras.rates, lambda r: r and self.get_visible() and extras.money(self.entry.get_text()) and self.fill())
         for a in hits: self.add_row('Apps', app_img(a.get_icon(), 22), a.get_display_name(), None, lambda a=a: launch(a))
         for n, ic, act, more in [x for x in OWN if len(ql) > 1 and any(w.startswith(ql) for w in (x[0].lower(), *x[0].lower().split(), *x[3].split()))][:2]: self.add_row('Glassbar', sym(ic, 20), n, None, lambda act=act: GLib.timeout_add(120, lambda: self.shell.activate_action(act) and False))
         if q: self.add_row('Web', sym('edit-find', 18), f'Search the web for “{q}”', 'Google', lambda: spawn('xdg-open', 'https://www.google.com/search?q=' + urllib.parse.quote_plus(q)))
@@ -592,7 +600,7 @@ class Quick(Card):
         for t in (('night', 'night-light', 'Night light', self.t_night), ('awake', 'weather-clear', 'Keep awake', known(self.t_awake)),
                 ('perf', 'power-profile-performance', 'Performance mode', known(self.t_perf)), ('lock', 'system-lock-screen', 'Lock', lambda: self.out(*desk.LOCK)), ('dnd', 'notifications', 'Do not disturb', known(self.t_dnd)),
                 ('air', 'airplane-mode', 'Airplane mode', known(self.t_air)), ('keys', 'input-keyboard', 'On-screen keyboard', self.t_keys), ('disp', 'video-display', 'Displays', lambda: self.out(*desk.DISPLAYS)), None,
-                ('eq', 'multimedia-equalizer', 'Sound effects', lambda: self.out('easyeffects')), ('shot', 'edit-cut', 'Screenshot', lambda: (self.close_(), GLib.timeout_add(300, lambda: shell.shots.start() and False))), ('set', 'emblem-system', 'Settings', lambda: self.out(*desk.SETTINGS))):
+                ('eq', 'multimedia-equalizer', 'Sound effects', lambda: self.out('easyeffects')), ('shot', 'edit-cut', 'Screenshot', lambda: (self.close_(), GLib.timeout_add(300, lambda: shell.shots.start() and False))), ('study', 'alarm', 'Study mode', lambda: (self.close_(), GLib.timeout_add(300, lambda: shell.study.toggle() and False))), ('set', 'emblem-system', 'Settings', lambda: self.out(*desk.SETTINGS))):
             if not t: g = Gtk.Box(); g.set_size_request(8, -1); row.pack_start(g, False, False, 0); continue
             k, ic, tip, cb = t; self.tg[k] = btn(sym(ic, 13), cb, 'round', 'tiny', tip=tip); row.pack_start(self.tg[k], True, False, 0)
         b.pack_start(pad(row, 2), False, False, 0); self.add(b)
@@ -669,7 +677,7 @@ class Quick(Card):
             if d['bri'] is not None: self.bri.set_value(d['bri'])
         self.vic.set_from_icon_name(('audio-volume-muted' if d['mute'] else 'audio-volume-high') + '-symbolic', Gtk.IconSize.MENU); self.sink.set_text(f"{d['sink']}  ·  {d['vol']}%"); self.on(self.mic, d['mic'])
         for k in ('perf', 'dnd', 'awake'): self.on(self.tg[k], d[k])
-        self.on(self.tg['night'], self.night_on); self.on(self.tg['keys'], bool(self.kb and self.kb.poll() is None)); self.on(self.tg['air'], not d['radio'] and not d['bt']); m = self.mp = d['media']
+        self.on(self.tg['study'], self.shell.study.on); self.on(self.tg['night'], self.night_on); self.on(self.tg['keys'], bool(self.kb and self.kb.poll() is None)); self.on(self.tg['air'], not d['radio'] and not d['bt']); m = self.mp = d['media']
         if m:
             self.m_app.set_text(m['app']); self.m_title.set_text(m['title']); self.m_by.set_text(m['by']); f = lambda u: f'{int(u/6e7)}:{int(u/1e6) % 60:02d}'
             self.m_time.set_text(f"{f(m['pos'])} / {f(m['len'])}" if m['len'] else ''); self.prog.set_fraction(min(1, m['pos']/m['len']) if m['len'] else 0); self.play.set_from_icon_name(f"media-playback-{'pause' if m['on'] else 'start'}-symbolic", Gtk.IconSize.MENU)
@@ -1544,13 +1552,13 @@ class Shell(Gtk.Application):
     def __init__(self): super().__init__(application_id='org.glassbar.Shell', flags=Gio.ApplicationFlags.HANDLES_OPEN); self.warming = None; self.cooled = False; self.menu = False; self.newer = None; self.pending = 0; self.dock = None; self.column = self.strip = self.desk = self.settings = None
     def do_startup(self):
         Gtk.Application.do_startup(self)
-        for n, f in (('settings', lambda: self.dock and self.open_settings()), ('start', lambda: self.start.toggle()), ('search', lambda: self.search.toggle()), ('quick', lambda: self.quick.toggle()), ('calendar', lambda: self.cal.toggle()), ('battery', lambda: self.power.toggle()), ('clipboard', lambda: self.clips.toggle()), ('emoji', lambda: self.emoji.toggle()), ('notifications', lambda: self.toggle_from(self.notes)), ('keys', lambda: self.keys.toggle()), ('tiles', lambda: self.tiles.toggle()), ('tileall', lambda: self.tiler.all()), ('backgrounds', lambda: self.papers.toggle()), ('nextbackground', lambda: self.walls.step()), ('overview', lambda: self.over.toggle()), ('shot', lambda: self.shots.start()), ('record', lambda: self.shots.start(True)), ('focus', lambda: self.agenda.focus.toggle()), ('layouts', lambda: self.layouts.toggle()), ('memory', lambda: self.toggle_from(self.mem)), ('phone', lambda: self.toggle_from(self.phone)), ('timetable', lambda: self.table.toggle()), ('left', lambda: self.tiler.side(0)), ('right', lambda: self.tiler.side(1)), *((f'app{i}', lambda i=i: self.dock.nth(i)) for i in range(1, 10)), ('next', lambda: self.switch.step(1)), ('previous', lambda: self.switch.step(-1)), ('window', lambda: self.switch.same_app()), ('quit', self.leave)):
+        for n, f in (('settings', lambda: self.dock and self.open_settings()), ('start', lambda: self.start.toggle()), ('search', lambda: self.search.toggle()), ('quick', lambda: self.quick.toggle()), ('calendar', lambda: self.cal.toggle()), ('battery', lambda: self.power.toggle()), ('clipboard', lambda: self.clips.toggle()), ('emoji', lambda: self.emoji.toggle()), ('notifications', lambda: self.toggle_from(self.notes)), ('keys', lambda: self.keys.toggle()), ('tiles', lambda: self.tiles.toggle()), ('tileall', lambda: self.tiler.all()), ('backgrounds', lambda: self.papers.toggle()), ('nextbackground', lambda: self.walls.step()), ('overview', lambda: self.over.toggle()), ('shot', lambda: self.shots.start()), ('record', lambda: self.shots.start(True)), ('focus', lambda: self.agenda.focus.toggle()), ('layouts', lambda: self.layouts.toggle()), ('memory', lambda: self.toggle_from(self.mem)), ('phone', lambda: self.toggle_from(self.phone)), ('timetable', lambda: self.table.toggle()), ('cool', lambda: self.toggle_from(self.heat)), ('usage', lambda: self.toggle_from(self.used)), ('study', lambda: self.study.toggle()), ('snippets', lambda: self.snips.toggle()), ('voice', lambda: self.voice.toggle()), ('words', lambda: self.shots.start(what='words')), ('colour', lambda: self.shots.start(what='colour')), ('left', lambda: self.tiler.side(0)), ('right', lambda: self.tiler.side(1)), *((f'app{i}', lambda i=i: self.dock.nth(i)) for i in range(1, 10)), ('next', lambda: self.switch.step(1)), ('previous', lambda: self.switch.step(-1)), ('window', lambda: self.switch.same_app()), ('quit', self.leave)):
             a = Gio.SimpleAction.new(n, None); a.connect('activate', lambda *_, f=f: f()); self.add_action(a)
     def do_open(self, files, n, hint):
         """Quick look from the file manager lands here."""
         if self.dock: self.look.show_files([f.get_path() for f in files if f.get_path()])
     def leave(self):
-        p = getattr(self.status, 'sub', None); p and p.terminate(); self.shots.rec and self.shots.rec.stop(); self.notes.end(); self.tray.on = True; self.tray.lay(); Gdk.Display.get_default().sync(); self.quit()
+        p = getattr(self.status, 'sub', None); p and p.terminate(); self.shots.rec and self.shots.rec.stop(); self.usage.save(); self.cooler.free(); self.snips.hush(); self.notes.end(); self.tray.on = True; self.tray.lay(); Gdk.Display.get_default().sync(); self.quit()
     def toggle_from(self, p): self.tray.set(False); p.toggle()
     def menu_grab(self):
         """True while some menu (battery, volume, network) holds the pointer."""
@@ -1564,7 +1572,7 @@ class Shell(Gtk.Application):
         p = self.css = Gtk.CssProvider(); p.load_from_data(css()); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)   # above ~/.config/gtk-3.0/gtk.css
         Gtk.Settings.get_default().set_property('gtk-application-prefer-dark-theme', True)
         self.set_icons()
-        self.apps = Apps(); self.start, self.search, self.quick, self.cal, self.power = Start(self), Search(self), Quick(self), Calendar(self), Battery(self); import extras, tiles, walls, overview, shots, agenda, quicklook, ambient, layouts, notes, care, classes, phone; self.shots = shots.Shots(self); self.papers = walls.Papers(self); self.tiles, self.fill = tiles.Tiles(self), tiles.Fill(self); self.clips, self.emoji, self.notes, self.keys = extras.Clips(self), extras.Emoji(self), notes.Notes(self), extras.Keys(self); self.mem, self.phone, self.table = care.Memory(self), phone.Phone(self), classes.Table(self); self.cards = (self.quick, self.cal, self.power, self.notes, self.mem, self.phone); self.popups = (self.mem, self.phone, self.table, self.start, self.search, self.quick, self.cal, self.power, self.clips, self.emoji, self.notes, self.keys, self.tiles, self.fill, self.papers); self.peek = Peek(self); self.dock, self.left = Dock(self), Left(self); self.osd = Level(); self.tray = (PanelTray if desk.CINNAMON else Tray)(self); self.status = Status(self); self.status.connect('size-allocate', lambda *_: self.dock.lay()); self.status.watch_light(); self.quick.night_on and bg(lambda: [sh(*c) for c in self.quick.gamma()]); self.bars = [self.dock, self.left, self.status]
+        self.apps = Apps(); self.start, self.search, self.quick, self.cal, self.power = Start(self), Search(self), Quick(self), Calendar(self), Battery(self); import extras, tiles, walls, overview, shots, agenda, quicklook, ambient, layouts, notes, care, classes, phone, cool, usage, helpers, study; self.shots = shots.Shots(self); self.papers = walls.Papers(self); self.tiles, self.fill = tiles.Tiles(self), tiles.Fill(self); self.clips, self.emoji, self.notes, self.keys = extras.Clips(self), extras.Emoji(self), notes.Notes(self), extras.Keys(self); self.mem, self.phone, self.table = care.Memory(self), phone.Phone(self), classes.Table(self); self.heat, self.used, self.snips, self.hands, self.voice, self.study = cool.Cool(self), usage.Usage(self), helpers.Snips(self), helpers.Hands(self), helpers.Voice(self), study.Study(self); self.cards = (self.quick, self.cal, self.power, self.notes, self.mem, self.phone, self.heat, self.used); self.popups = (self.mem, self.phone, self.table, self.heat, self.used, self.snips, self.start, self.search, self.quick, self.cal, self.power, self.clips, self.emoji, self.notes, self.keys, self.tiles, self.fill, self.papers); self.peek = Peek(self); self.dock, self.left = Dock(self), Left(self); self.osd = Level(); self.tray = (PanelTray if desk.CINNAMON else Tray)(self); self.status = Status(self); self.status.connect('size-allocate', lambda *_: self.dock.lay()); self.status.watch_light(); self.quick.night_on and bg(lambda: [sh(*c) for c in self.quick.gamma()]); self.bars = [self.dock, self.left, self.status]
         for w in (*self.popups, *self.bars, self.peek): self.add_window(w)
         s = self.scr = Wnck.Screen.get_default(); s.force_update(); self.over = overview.Overview(self); self.look = quicklook.Look(self); self.dock.sync()
         [b.show_all() for b in self.bars]; self.tray.find()
@@ -1573,7 +1581,7 @@ class Shell(Gtk.Application):
         try: quicklook.hook(cfg['look'])
         except OSError as e: print('no quick look:', e, file=sys.stderr)
         s.connect('window-opened', lambda _, w: (self.watch(w), self.changed())); [self.watch(w) for w in s.get_windows()]
-        self.care = care.Care(self); self.agenda = agenda.Agenda(self); self.cal.join(self.agenda); import widgets; self.desk = widgets.Desk(self); self.follow(); self.walls = walls.Walls(self); GLib.timeout_add(2500, lambda: self.quick.poll() or self.warm()); GLib.timeout_add_seconds(90, lambda: trim() or True)
+        self.care = care.Care(self); self.cooler = cool.Cooler(self); self.usage = usage.Tracker(self); self.agenda = agenda.Agenda(self); self.cal.join(self.agenda); import widgets; self.desk = widgets.Desk(self); self.follow(); self.walls = walls.Walls(self); GLib.timeout_add(2500, lambda: self.quick.poll() or self.warm()); GLib.timeout_add_seconds(90, lambda: trim() or True)
         self.paper_wait = 0
         def moved(*_):
             if self.paper_wait: GLib.source_remove(self.paper_wait)
@@ -1583,7 +1591,7 @@ class Shell(Gtk.Application):
         self.apps.mon.connect_after('changed', lambda *_: self.dock.rebuild()); Gdk.Screen.get_default().connect('size-changed', lambda *_: [b.lay() for b in self.bars]); self.later_update(300)
     def warm(self):
         """Draw every card once, invisible and out of reach, while nobody waits. The first drawing loads all icons and would take a third of a second."""
-        todo = [p for p in self.popups if p not in (self.fill, self.papers, self.over, self.look, self.mem, self.phone, self.table)]
+        todo = [p for p in self.popups if p not in (self.fill, self.papers, self.over, self.look, self.mem, self.phone, self.table, self.heat, self.used, self.snips)]
         def one():
             while todo and todo[0].opened: todo.pop(0)   # they opened it themselves, so it is drawn already
             if self.cooled or not todo or self.menu or self.switch.on or any(q.get_visible() for q in self.popups): return False   # somebody is at work: leave it

@@ -41,14 +41,16 @@ Rectangle {
     Timer { id: giveUp; interval: 30000; onTriggered: { root.busy = false; root.note = "No answer. Try again."; pass.forceActiveFocus() } }
     Timer { id: rest; interval: 60000; onTriggered: root.sleepy() }
 
-    // backdrop: the plain wallpaper, a little closer when awake. The panes show it blurred
+    // backdrop: sharp when resting, blurred and closer when awake. The lock screen (lock/build.py, lock/clock.py) looks the same, change both
     property alias blurred: blurPic
     Image { id: blurPic; property real zoom: 1.0 + .045*root.k; visible: false; source: "blur.png" }
     Item {
         anchors.fill: parent; scale: 1.0 + .045*root.k
         Image { anchors.fill: parent; source: config.background || "wallpaper.png"; fillMode: Image.PreserveAspectCrop }
+        Image { anchors.fill: parent; source: "blur.png"; fillMode: Image.PreserveAspectCrop; opacity: root.k }
     }
-    Rectangle { anchors.fill: parent; color: "black"; opacity: .16*root.k }
+    Rectangle { anchors.fill: parent; color: "black"; opacity: .18 + .06*root.k }
+    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 330*root.s; opacity: 1 - root.k; gradient: Gradient { GradientStop { position: 0; color: "transparent" } GradientStop { position: 1; color: Qt.rgba(0,0,0,.6) } } }
     MouseArea { anchors.fill: parent; hoverEnabled: false; onClicked: { if (root.open) root.open = ""; else root.wake(); pass.forceActiveFocus() } }
 
     Item {
@@ -62,13 +64,13 @@ Rectangle {
             y: (250 - 190*root.k)*root.s; scale: 1 - .52*root.k; transformOrigin: Item.Top; spacing: -4*root.s
             property date now: new Date()
             Timer { interval: 1000; running: true; repeat: true; onTriggered: clock.now = new Date() }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatTime(clock.now, "h:mm ap").split(" ")[0]; color: "#f7f7f7"; font.family: "Open Sans Light"; font.weight: Font.Light; font.pixelSize: 208*root.s; font.letterSpacing: -4*root.s; renderType: Text.QtRendering }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: clock.now.toLocaleDateString(Qt.locale(), "dddd, d MMMM"); color: Qt.rgba(1,1,1,.82); font.family: "Open Sans"; font.pixelSize: 32*root.s; renderType: Text.QtRendering }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatTime(clock.now, "h:mm ap").split(" ")[0]; color: "#f7f7f7"; font.family: "Open Sans Light"; font.weight: Font.Light; font.pixelSize: 208*root.s; font.letterSpacing: -4*root.s; style: Text.Raised; styleColor: Qt.rgba(0,0,0,.35); renderType: Text.QtRendering }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: clock.now.toLocaleDateString(Qt.locale(), "dddd, MMMM d"); color: Qt.rgba(1,1,1,.82); font.family: "Open Sans"; font.pixelSize: 32*root.s; style: Text.Raised; styleColor: Qt.rgba(0,0,0,.35); renderType: Text.QtRendering }
         }
         Text {
-            id: hint; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 150*root.s; text: "Press any key"; color: "white"; opacity: (1 - root.k)*glow; property real glow: .6
+            id: hint; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 150*root.s; text: "Press any key"; color: "white"; opacity: (1 - root.k)*glow; property real glow: .9; style: Text.Raised; styleColor: Qt.rgba(0,0,0,.35);
             font.family: "Open Sans"; font.pixelSize: 16*root.s
-            SequentialAnimation on glow { loops: Animation.Infinite; running: !root.awake; NumberAnimation { to: .3; duration: 1600; easing.type: Easing.InOutSine } NumberAnimation { to: .75; duration: 1600; easing.type: Easing.InOutSine } }
+            SequentialAnimation on glow { loops: Animation.Infinite; running: !root.awake; NumberAnimation { to: .5; duration: 1600; easing.type: Easing.InOutSine } NumberAnimation { to: .95; duration: 1600; easing.type: Easing.InOutSine } }
         }
 
         // sign-in
@@ -82,7 +84,6 @@ Rectangle {
                 NumberAnimation { target: sign; property: "dx"; to: -6*root.s; duration: 70 }
                 NumberAnimation { target: sign; property: "dx"; to: 0; duration: 60 } }
 
-            Glass { scene: root; radius: 30*root.s; tint: .26; anchors { fill: parent; leftMargin: -46*root.s; rightMargin: -46*root.s; topMargin: -44*root.s; bottomMargin: 34*root.s } }
             Item {
                 id: face; width: 156*root.s; height: width; anchors.horizontalCenter: parent.horizontalCenter
                 Rectangle { anchors.fill: parent; radius: width/2; color: Qt.rgba(1,1,1,.06) }
